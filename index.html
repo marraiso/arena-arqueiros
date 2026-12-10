@@ -67,6 +67,18 @@ canvas{display:block;cursor:crosshair}
 #plist{list-style:none;padding:0;margin:8px 0}#plist li{padding:6px 10px;margin:4px 0;background:rgba(255,255,255,.07);border-radius:8px;font-size:15px}
 #lmsg{color:#ffc4b0;min-height:1em}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
+.code{font-size:30px;letter-spacing:2px}
+.rooms{margin-top:12px;background:rgba(0,0,0,.2);border-radius:12px;padding:10px}
+.rh{display:flex;justify-content:space-between;align-items:center}
+.card button.mini{width:auto;min-height:36px;margin:0;padding:0 12px;font-size:14px;background:transparent;color:#ffd27a;border:1.5px solid #a8743f}
+#rlist{list-style:none;padding:0;margin:6px 0 0}#rlist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.1)}
+#rlist li:first-child{border-top:0}#rlist li div{flex:1}#rlist small{display:block;color:#cfe0c0;font-size:12px}
+#rlist button{width:auto;margin:0;min-height:42px;padding:0 16px;font-size:15px}
+.muted{opacity:.7;font-size:14px}
+h3{margin:14px 0 4px;font-size:16px}
+.rank{width:100%;border-collapse:collapse;font-size:14px}.rank td,.rank th{padding:5px 6px;text-align:left;border-bottom:1px solid rgba(255,255,255,.1)}.rank th{font-size:12px;color:#cfe0c0}.rank tr.me td{color:#ffd27a;font-weight:600}
+#deadBar{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:7;background:rgba(20,15,10,.85);border:1.5px solid #a8743f;border-radius:12px;padding:8px 10px 8px 14px;display:flex;align-items:center;gap:10px;font-size:13px;width:max-content;max-width:calc(100vw - 24px)}
+#deadBar button{min-height:36px;border:0;border-radius:8px;background:#4f8a3c;color:#fff;font:600 13px Rubik,sans-serif;padding:0 12px;cursor:pointer}
 </style>
 <div id="start" class="ov"><div class="card">
   <h1>🏹 Arena dos Arqueiros</h1>
@@ -74,15 +86,19 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <p>8 arqueiros num mapa redondo. Aos 30 segundos a zona começa a fechar, e aos 5 minutos só sobra o círculo do urso.</p>
     <label>Seu nome <input id="nick" maxlength="12" autocomplete="off"></label>
     <button id="bSolo">Jogar sozinho (com bots)</button>
+    <button id="bInvite" class="hidden">Entrar na sala do convite</button>
+    <div class="rooms"><div class="rh"><b>Salas online</b><button id="bRefresh" class="mini">↻ Atualizar</button></div><ul id="rlist"><li class="muted">Procurando salas…</li></ul></div>
+    <label>Nome da sua sala <input id="rname" maxlength="24" autocomplete="off" placeholder="Ex.: Sala do Juan"></label>
     <button id="bHost" class="alt">Criar sala online</button>
-    <div class="row"><label style="flex:1">Código da sala <input id="code" maxlength="4" autocomplete="off" placeholder="ABCD"></label><button id="bJoin" class="alt">Entrar</button></div>
   </div>
   <div id="lobby" class="hidden">
     <p id="roomInfo"></p>
-    <div id="codeBox" class="hidden"><div class="code" id="codeTxt"></div><button id="bCopy" class="alt">Copiar convite</button></div>
+    <div class="code" id="roomNo"></div><div id="codeTxt" style="text-align:center;font-weight:600"></div>
+    <button id="bCopy" class="alt hidden">Copiar convite</button>
     <ul id="plist"></ul>
     <button id="bStart" class="hidden">Começar partida</button>
     <button id="bLeave" class="alt">Sair</button>
+    <div id="lrank"></div>
   </div>
   <p id="lmsg" class="small"></p>
   <details class="small"><summary>Como jogar</summary>
@@ -92,15 +108,17 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       <li>Coelho dá couro, ave dá pena, javali dá presa. O urso guarda o centro.</li>
       <li>Seja o último de pé.</li>
     </ol>
+    <p>Cada sala online aceita até 8 jogadores, e várias salas podem estar abertas ao mesmo tempo. O ranking de cada sala fica guardado no aparelho de quem criou a sala.</p>
     <p>Celular: área de baixo à esquerda anda; à direita, arraste pra mirar e solte pra atirar. Um toque rápido atira no alvo mais perto ou corta a árvore em que você está encostado.<br>PC: WASD anda · mouse mira · clique atira · E ação · C criar · Q disparada · F águia.</p>
   </details>
 </div></div>
 
+<div id="deadBar" class="hidden"><span id="deadTxt"></span><button id="deadMenu">Sair</button></div>
 <div id="end" class="ov hidden"><div class="card">
   <h1 id="endTitle"></h1>
-  <p id="endText"></p>
-  <button id="again">Jogar de novo</button>
-  <button id="endMenu" class="alt">Voltar ao menu</button>
+  <div id="endText"></div>
+  <button id="again">Jogar novamente</button>
+  <button id="endMenu" class="alt">Sair</button>
 </div></div>
 
 <script>
@@ -161,7 +179,7 @@ function canPay(a,c){for(const k in c)if((a.inv[k]||0)<c[k])return false;return 
 function craft(a,id){const r=RECIPES.find(x=>x.id===id);if(!r||!a.alive||r.bloq(a)||!canPay(a,r.custo))return false;for(const k in r.custo)a.inv[k]-=r.custo[k];r.fazer(a);toastTo(a,r.nome+' pronto!','#bff0a8');return true}
 
 /* ---------- rede (estado) ---------- */
-const NET={mode:'solo',peer:null,conns:new Map(),host:null,code:'',name:'',slot:-1,inMatch:false,sendT:0,inT:0};
+const NET={mode:'solo',peer:null,conns:new Map(),host:null,roomNo:0,roomName:'',rank:null,invite:0,name:'',slot:-1,inMatch:false,sendT:0,inT:0};
 
 let G=null,started=false,shakeT=0;
 const COLORS=[['#e8574a','#9c2f26'],['#f2c14e','#a77f1c'],['#4aa3e8','#1f5f93'],['#b46be0','#6d3592'],['#5fd08a','#2c7a4c'],['#ff8fc7','#b04a82'],['#f08a3c','#9a4d14'],['#e6e6e6','#8a8a8a']];
@@ -276,29 +294,34 @@ function killArcher(a,src){
   G.alive=G.archers.filter(x=>x.alive).length;a.place=G.alive+1;
   const msg=nameOf(src)+' eliminou '+a.name;
   for(const h of G.archers)toastTo(h,h===a?nameOf(src)+' te eliminou!':msg,'#ff9c9c');
-  if(a===G.player){G.place=a.place;G.spectate=(src&&src.alive&&!src.T)?src:G.archers.find(x=>x.alive);endGame(false)}
+  if(a===G.player){G.place=a.place;G.spectate=(src&&src.alive&&!src.T)?src:G.archers.find(x=>x.alive);playerDied()}
   if(G.spectate===a)G.spectate=G.archers.find(x=>x.alive);
-  if(G.alive<=1&&!G.winner){const w=G.archers.find(x=>x.alive)||src||a;G.winner=w;w.place=1;
-    if(NET.mode==='host')netBroadcast({k:'over',w:w.slot});
-    if(w===G.player){G.place=1;endGame(true)}else showEnd()}
+  if(G.alive<=1&&!G.winner)finishMatch(G.archers.find(x=>x.alive)||a);
 }
-function endGame(win){
-  if(G.over&&!win)return;G.over=true;if(win)G.place=1;
-  setTimeout(showEnd,win?700:1500);
+function playerDied(){G.over=true;closeCraft();$('deadTxt').textContent='Você ficou em '+G.place+'º lugar. Assistindo e aguardando os demais terminarem…';$('deadBar').classList.remove('hidden')}
+function hideDead(){$('deadBar').classList.add('hidden')}
+function finishMatch(w){
+  G.winner=w;w.place=1;
+  G.results=G.archers.slice().sort((x,y)=>(x.place||9)-(y.place||9)).map(x=>[x.name,x.place||1,x.kills,x.ctrl==='bot'&&!x.wasHuman?1:0]);
+  if(NET.mode==='host'){updateRank(G.results);netBroadcast({k:'over',w:w.slot,res:G.results,rank:NET.rank})}
+  endMatchUI();
 }
+function endMatchUI(){if(G.winner===G.player)G.place=1;G.over=true;setTimeout(()=>{hideDead();showEnd()},900)}
+const PTS=[0,10,7,5,4,3,2,1,1];
+function loadRank(){try{return JSON.parse(localStorage.getItem('arena_rank_v1')||'{}')||{}}catch(e){return{}}}
+function rankTop(r){r=r||loadRank();return Object.entries(r).map(([n,e])=>[n,e.pts,e.wins,e.kills,e.games]).sort((x,y)=>y[1]-x[1]||y[2]-x[2]).slice(0,10)}
+function updateRank(res){const r=loadRank();for(const [name,place,kills,bot] of res){if(bot)continue;const e=r[name]||(r[name]={pts:0,wins:0,kills:0,games:0});e.games++;e.kills+=kills;if(place===1)e.wins++;e.pts+=(PTS[place]||1)+kills*2}try{localStorage.setItem('arena_rank_v1',JSON.stringify(r))}catch(e){}NET.rank=rankTop(r)}
+function rankHTML(rk){if(!rk||!rk.length)return'<p class="small">Ainda sem partidas nesta sala.</p>';return'<table class="rank"><tr><th>#</th><th>Jogador</th><th>Pts</th><th>Vit.</th><th>Abat.</th></tr>'+rk.map((e,i)=>`<tr${e[0]===NET.name?' class="me"':''}><td>${i+1}</td><td>${esc(e[0])}</td><td>${e[1]}</td><td>${e[2]}</td><td>${e[3]}</td></tr>`).join('')+'</table><p class="small">Pontos: 1º = 10, 2º = 7, 3º = 5, 4º = 4… e +2 por abate.</p>'}
 function showEnd(){
-  if(!G||!G.over)return;
-  const p=G.player,win=G.place===1;
-  $('endTitle').textContent=win?'🏆 Vitória!':'💀 Você foi eliminado';
-  let extra='';
-  if(G.winner&&!win)extra=`<br>Vencedor: <b>${esc(G.winner.name)}</b>`;
-  $('endText').innerHTML=`Colocação: <b>${G.place}º de ${NPL}</b> · Abates: <b>${p.kills}</b> · Tempo: <b>${mmss(G.t)}</b><br>Força ${p.stats.forca.lv} · Velocidade ${p.stats.vel.lv} · Habilidade ${p.stats.hab.lv}${extra}`;
-  const ag=$('again');
-  if(NET.mode==='solo'){ag.textContent='Jogar de novo';ag.classList.remove('hidden');ag.dataset.act='solo'}
-  else if(!G.winner){ag.textContent='Assistir a partida';ag.classList.remove('hidden');ag.dataset.act='watch'}
-  else if(NET.mode==='host'){ag.textContent='Nova partida';ag.classList.remove('hidden');ag.dataset.act='new'}
-  else{ag.classList.add('hidden');$('endText').innerHTML+='<br><br>Aguardando o anfitrião começar outra partida…'}
-  $('end').classList.remove('hidden');closeCraft();
+  if(!G||!G.winner)return;
+  const p=G.player,win=G.winner===p;
+  $('endTitle').textContent=win?'🏆 Vitória!':'🏁 Fim de partida';
+  let h=`<p>Vencedor: <b>${esc(G.winner.name)}</b><br>Você: <b>${G.place||'-'}º lugar</b> · ${p.kills} abates · ${mmss(G.t)}</p>`;
+  if(G.results)h+='<h3>Resultado</h3><table class="rank">'+G.results.map(r=>`<tr${r[0]===p.name&&!r[3]?' class="me"':''}><td>${r[1]}º</td><td>${esc(r[0])}${r[3]?' <small>bot</small>':''}</td><td>${r[2]} abates</td></tr>`).join('')+'</table>';
+  if(NET.mode!=='solo')h+='<h3>Ranking da sala</h3>'+rankHTML(NET.rank)+'<p id="readyTxt" class="small"></p>';
+  $('endText').innerHTML=h;
+  const ag=$('again');ag.disabled=false;ag.textContent='Jogar novamente';
+  $('end').classList.remove('hidden');closeCraft();updReady();
 }
 
 /* ---------- movimento ---------- */
@@ -464,7 +487,7 @@ function updFx(dt){
 }
 
 /* ---------- rede: anfitrião ---------- */
-const PREFIX='arenaarq-v1-';
+const ROOM_PREFIX='arenaarq-v2-sala',MAX_ROOMS=20;
 function netSend(m){if(NET.host&&NET.host.open){try{NET.host.send(m)}catch(e){}}}
 function netBroadcast(m){for(const c of NET.conns.values())if(c.conn.open){try{c.conn.send(m)}catch(e){}}}
 const near=(o,x,y,r)=>Math.abs(o.x-x)<r&&Math.abs(o.y-y)<r;
@@ -492,7 +515,8 @@ function sendSnaps(){
   }
 }
 function lobbyList(){return[{name:NET.name+' (anfitrião)'}].concat([...NET.conns.values()].map(c=>({name:c.name})))}
-function hostLobbyUpdate(){const pl=lobbyList();netBroadcast({k:'lobby',pl:pl.map(p=>p.name),run:NET.inMatch});renderPlist(pl.map(p=>p.name))}
+function hostLobbyUpdate(){const pl=lobbyList();NET.rank=NET.rank||rankTop();netBroadcast({k:'lobby',pl:pl.map(p=>p.name),run:NET.inMatch,rn:NET.roomName,no:NET.roomNo,rank:NET.rank});renderPlist(pl.map(p=>p.name));$('lrank').innerHTML='<h3>Ranking da sala</h3>'+rankHTML(NET.rank)}
+function updReady(){const el=$('readyTxt');if(!el||NET.mode!=='host')return;const r=[...NET.conns.values()].filter(c=>c.ready).map(c=>c.name);el.textContent=r.length?'Prontos: '+r.join(', '):'Quando quiser, toque em Jogar novamente: todos da sala entram.'}
 function hostRecv(conn,m){
   const c=NET.conns.get(conn.peer);if(!c)return;
   const a=G&&NET.inMatch?G.archers.find(x=>x.pid===conn.peer&&x.ctrl==='remote'):null;
@@ -502,25 +526,27 @@ function hostRecv(conn,m){
     case 'a':if(a)doAction(a);break;
     case 'f':if(a&&a.alive){a.face=+m.f||0;shoot(a)}break;
     case 'c':if(a)craft(a,m.id);break;
+    case 'ready':c.ready=true;updReady();break;
   }
 }
 function hostDrop(pid){
   if(!NET.conns.has(pid))return;const c=NET.conns.get(pid);NET.conns.delete(pid);
   if(G&&NET.inMatch){const a=G.archers.find(x=>x.pid===pid&&x.ctrl==='remote');if(a){a.ctrl='bot';a.wasHuman=true;toast(c.name+' saiu (virou bot)','#ffd0a0')}}
-  hostLobbyUpdate();
+  hostLobbyUpdate();updReady();
 }
-function hostRoom(){
-  NET.mode='host';lobbyMsg('Criando sala…');
+function hostRoom(i){
+  i=i||1;NET.mode='host';lobbyMsg('Criando sala…');
   loadPeer(()=>{
-    const code=makeCode();let peer;
-    try{peer=new Peer(PREFIX+code,{debug:0})}catch(e){onlineFail();return}
+    if(i>MAX_ROOMS){leaveOnline();showMenu();lobbyMsg('Muitas salas abertas agora. Tente de novo mais tarde.');return}
+    let peer;try{peer=new Peer(ROOM_PREFIX+i,{debug:0})}catch(e){onlineFail();return}
     NET.peer=peer;
-    peer.on('open',()=>{NET.code=code;showLobby(true);lobbyMsg('')});
-    peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();NET.peer=null;hostRoom()}else if(e.type==='peer-unavailable'){}else{lobbyMsg('Erro de conexão ('+e.type+').');if(!NET.code)onlineFail()}});
+    peer.on('open',()=>{NET.roomNo=i;NET.rank=rankTop();showLobby(true);lobbyMsg('')});
+    peer.on('error',e=>{if(e.type==='unavailable-id'){try{peer.destroy()}catch(_){}if(NET.peer===peer){NET.peer=null;hostRoom(i+1)}}else if(e.type!=='peer-unavailable'){lobbyMsg('Erro de conexão ('+e.type+').');if(!NET.roomNo)onlineFail()}});
     peer.on('disconnected',()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}});
     peer.on('connection',conn=>{
+      if(conn.metadata&&conn.metadata.probe){conn.on('open',()=>{try{conn.send({k:'info',name:NET.roomName,n:NET.conns.size+1,run:NET.inMatch})}catch(e){}setTimeout(()=>{try{conn.close()}catch(e){}},1500)});return}
       if(NET.conns.size>=NPL-1){conn.on('open',()=>{try{conn.send({k:'full'})}catch(e){}setTimeout(()=>conn.close(),600)});return}
-      NET.conns.set(conn.peer,{conn,name:'Jogador'});
+      NET.conns.set(conn.peer,{conn,name:'Jogador',ready:false});
       conn.on('open',()=>hostLobbyUpdate());
       conn.on('data',m=>hostRecv(conn,m));
       conn.on('close',()=>hostDrop(conn.peer));conn.on('error',()=>hostDrop(conn.peer));
@@ -528,7 +554,7 @@ function hostRoom(){
   });
 }
 function hostStart(){
-  const hs=[{name:NET.name,ctrl:'local'}];for(const [pid,c] of NET.conns)if(c.conn.open)hs.push({name:c.name,ctrl:'remote',pid});
+  const hs=[{name:NET.name,ctrl:'local'}];for(const [pid,c] of NET.conns){c.ready=false;if(c.conn.open)hs.push({name:c.name,ctrl:'remote',pid})}
   newGame(hs);NET.inMatch=true;NET.sendT=0;
   const trees=G.trees.map(t=>[Math.round(t.x),Math.round(t.y),Math.round(t.crown)]);
   const A=G.archers.map(a=>[a.name,a.ctrl==='bot'?0:1]);
@@ -537,32 +563,33 @@ function hostStart(){
 }
 
 /* ---------- rede: convidado ---------- */
-function joinRoom(code){
-  NET.mode='client';lobbyMsg('Procurando a sala '+code+'…');
+function joinRoom(no){
+  NET.mode='client';lobbyMsg('Entrando na sala '+no+'…');
   loadPeer(()=>{
     let peer;try{peer=new Peer({debug:0})}catch(e){onlineFail();return}
     NET.peer=peer;
     peer.on('open',()=>{
-      const conn=peer.connect(PREFIX+code,{reliable:true});NET.host=conn;let opened=false;
-      const to=setTimeout(()=>{if(!opened)lobbyMsg('Não consegui entrar na sala '+code+'. Confira o código.')},12000);
-      conn.on('open',()=>{opened=true;clearTimeout(to);NET.code=code;conn.send({k:'hello',name:NET.name});showLobby(false);lobbyMsg('')});
+      const conn=peer.connect(ROOM_PREFIX+no,{reliable:true});NET.host=conn;let opened=false;
+      const to=setTimeout(()=>{if(!opened){leaveOnline();showMenu();lobbyMsg('Não consegui entrar na sala '+no+'. Tente de novo.')}},15000);
+      conn.on('open',()=>{opened=true;clearTimeout(to);NET.roomNo=no;conn.send({k:'hello',name:NET.name});showLobby(false);lobbyMsg('')});
       conn.on('data',clientRecv);
       conn.on('close',lostHost);conn.on('error',lostHost);
     });
-    peer.on('error',e=>{lobbyMsg(e.type==='peer-unavailable'?'Sala '+code+' não encontrada. Confira o código.':'Erro de conexão ('+e.type+').');if(e.type!=='peer-unavailable'&&!NET.host)onlineFail()});
+    peer.on('error',e=>{if(e.type==='peer-unavailable'){leaveOnline();showMenu();lobbyMsg('A sala '+no+' não está mais aberta.')}else{lobbyMsg('Erro de conexão ('+e.type+').');if(!NET.host)onlineFail()}});
   });
 }
-function lostHost(){if(NET.mode!=='client')return;const was=started;leaveOnline();showMenu();lobbyMsg(was?'O anfitrião saiu da partida.':'A conexão com a sala caiu.')}
+function lostHost(){if(NET.mode!=='client')return;const was=started;leaveOnline();G=null;showMenu();lobbyMsg(was?'O anfitrião fechou a sala.':'A conexão com a sala caiu.')}
 function clientRecv(m){
   switch(m.k){
-    case 'lobby':renderPlist(m.pl);$('roomInfo').textContent=m.run?'Partida em andamento. Você entra na próxima.':'Conectado! Aguardando o anfitrião começar…';break;
-    case 'full':lobbyMsg('Sala cheia (8 jogadores).');break;
+    case 'lobby':renderPlist(m.pl);NET.rank=m.rank;$('codeTxt').textContent=m.rn||'';$('lrank').innerHTML='<h3>Ranking da sala</h3>'+rankHTML(m.rank);$('roomInfo').textContent=m.run?'Partida em andamento. Você entra na próxima.':'Conectado! Aguardando o anfitrião começar…';break;
+    case 'full':leaveOnline();showMenu();lobbyMsg('Essa sala está cheia (8 jogadores).');break;
     case 'wait':$('roomInfo').textContent='Partida em andamento. Você entra na próxima.';break;
-    case 'init':clientInit(m);break;
+    case 'init':hideDead();clientInit(m);break;
     case 's':if(G&&NET.inMatch)applySnap(m);break;
-    case 'over':if(G&&NET.inMatch){G.winner=G.archers[m.w];if(G.winner===G.player){G.place=1;endGame(true)}else if(G.over)showEnd()}break;
+    case 'over':if(G&&NET.inMatch&&!G.winner){G.winner=G.archers[m.w];G.results=m.res;NET.rank=m.rank;endMatchUI()}break;
   }
 }
+
 function clientInit(m){
   G=blankGame();
   G.trees=m.trees.map(t=>makeTree(t[0],t[1],t[2]));buildGrid();makeDecor();
@@ -592,7 +619,7 @@ function applySnap(m){
   p.stats.forca.lv=y[9];p.stats.forca.xp=y[10];p.stats.vel.lv=y[11];p.stats.vel.xp=y[12];p.stats.hab.lv=y[13];p.stats.hab.xp=y[14];p.kills=y[15];
   if(m.fx)for(const e of m.fx){if(e[0]==='t')G.fx.push({type:'txt',x:e[1],y:e[2],txt:e[3],color:e[4],t:0.9});else particles(e[1],e[2],e[3],e[4],e[5])}
   if(m.ts)for(const t of m.ts)toast(t[0],t[1]);
-  if(!p.alive&&!G.over){G.place=y[16]||G.alive+1;G.spectate=G.archers.find(a=>a.alive);endGame(false)}
+  if(!p.alive&&!G.over){G.place=y[16]||G.alive+1;G.spectate=G.archers.find(a=>a.alive);playerDied()}
 }
 function clientUpdate(dt){
   G.t+=dt;
@@ -606,13 +633,14 @@ function clientUpdate(dt){
 }
 
 /* ---------- rede: utilidades ---------- */
-function makeCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let c='';for(let i=0;i<4;i++)c+=L[Math.floor(Math.random()*L.length)];return c}
-let peerLoading=false;
-function loadPeer(cb){
+let peerQ=null;
+function loadPeer(cb,fail){
+  fail=fail||onlineFail;
   if(window.Peer)return cb();
-  if(peerLoading)return;peerLoading=true;
+  if(peerQ){peerQ.push([cb,fail]);return}peerQ=[[cb,fail]];
   const urls=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
-  const tryN=i=>{if(i>=urls.length){peerLoading=false;onlineFail();return}const s=document.createElement('script');s.src=urls[i];s.onload=()=>{peerLoading=false;cb()};s.onerror=()=>{s.remove();tryN(i+1)};document.head.appendChild(s)};
+  const done=ok=>{const q=peerQ;peerQ=null;for(const [c,f] of q)(ok&&window.Peer?c:f)()};
+  const tryN=i=>{if(i>=urls.length){done(false);return}const s=document.createElement('script');s.src=urls[i];s.onload=()=>done(true);s.onerror=()=>{s.remove();tryN(i+1)};document.head.appendChild(s)};
   tryN(0);
 }
 function onlineFail(){leaveOnline();showMenu();lobbyMsg('Não deu pra ligar o modo online aqui. Use o link do jogo no GitHub Pages e confira a internet.')}
@@ -620,34 +648,65 @@ function leaveOnline(){
   try{for(const c of NET.conns.values())c.conn.close()}catch(e){}
   try{if(NET.host)NET.host.close()}catch(e){}
   try{if(NET.peer)NET.peer.destroy()}catch(e){}
-  NET.conns=new Map();NET.host=null;NET.peer=null;NET.mode='solo';NET.inMatch=false;NET.code='';started=false;
+  NET.conns=new Map();NET.host=null;NET.peer=null;NET.mode='solo';NET.inMatch=false;NET.roomNo=0;started=false;
 }
 
 /* ---------- menu ---------- */
 function lobbyMsg(t){$('lmsg').textContent=t}
 function renderPlist(names){$('plist').innerHTML=names.map(n=>'<li>🏹 '+esc(n)+'</li>').join('')+(names.length<NPL?`<li style="opacity:.6">+ ${NPL-names.length} bots completam a partida</li>`:'')}
-function showMenu(){$('start').classList.remove('hidden');$('menu').classList.remove('hidden');$('lobby').classList.add('hidden');$('end').classList.add('hidden')}
+function showMenu(){$('start').classList.remove('hidden');$('menu').classList.remove('hidden');$('lobby').classList.add('hidden');$('end').classList.add('hidden');hideDead();scanRooms()}
 function showLobby(isHost){
+  stopScan();
   $('start').classList.remove('hidden');$('end').classList.add('hidden');$('menu').classList.add('hidden');$('lobby').classList.remove('hidden');
-  $('codeBox').classList.toggle('hidden',!isHost);$('bStart').classList.toggle('hidden',!isHost);
-  if(isHost){$('codeTxt').textContent=NET.code;$('roomInfo').textContent='Sala criada! Passe o código pros seus amigos:';renderPlist(lobbyList().map(p=>p.name))}
-  else $('roomInfo').textContent='Conectado! Aguardando o anfitrião começar…';
+  $('bCopy').classList.toggle('hidden',!isHost);$('bStart').classList.toggle('hidden',!isHost);
+  $('roomNo').textContent='Sala '+NET.roomNo;
+  if(isHost){$('codeTxt').textContent=NET.roomName;$('roomInfo').textContent='Sala aberta! Ela já aparece na lista de salas online dos seus amigos.';hostLobbyUpdate()}
+  else{$('codeTxt').textContent='';$('roomInfo').textContent='Conectado! Aguardando o anfitrião começar…';$('lrank').innerHTML=''}
 }
 function getName(){let n=$('nick').value.trim().slice(0,12);if(!n)n='Jogador'+Math.floor(Math.random()*90+10);NET.name=n;try{localStorage.setItem('arena_nick',n)}catch(e){}return n}
-function beginPlay(){$('start').classList.add('hidden');$('end').classList.add('hidden');closeCraft();started=true}
+function beginPlay(){$('start').classList.add('hidden');$('end').classList.add('hidden');hideDead();closeCraft();started=true}
+/* lista de salas */
+let scan=null;
+function stopScan(){if(scan){try{scan.peer.destroy()}catch(e){}scan=null}}
+function scanRooms(){
+  if(NET.peer)return;stopScan();
+  $('rlist').innerHTML='<li class="muted">Procurando salas…</li>';
+  loadPeer(()=>{
+    if(NET.peer)return;stopScan();
+    let peer;try{peer=new Peer({debug:0})}catch(e){$('rlist').innerHTML='<li class="muted">Salas online não funcionam aqui. Use o link do GitHub Pages.</li>';return}
+    const S={peer,found:{},done:false};scan=S;
+    peer.on('error',e=>{if(e.type!=='peer-unavailable'&&!S.done&&!peer.open){S.done=true;S.err=true;renderRooms(S)}});
+    peer.on('open',()=>{
+      for(let i=1;i<=MAX_ROOMS;i++){let c;try{c=peer.connect(ROOM_PREFIX+i,{metadata:{probe:1},reliable:true})}catch(e){continue}
+        c.on('data',m=>{if(m&&m.k==='info'){S.found[i]=m;renderRooms(S);try{c.close()}catch(e){}}});c.on('error',()=>{})}
+      setTimeout(()=>{S.done=true;renderRooms(S);if(scan===S)stopScan()},7000);
+    });
+    setTimeout(()=>{if(!peer.open&&!S.done){S.done=true;S.err=true;renderRooms(S)}},10000);
+  },()=>{$('rlist').innerHTML='<li class="muted">Salas online não funcionam aqui. Use o link do jogo no GitHub Pages.</li>'});
+}
+function renderRooms(S){
+  const ks=Object.keys(S.found);
+  if(!ks.length){$('rlist').innerHTML='<li class="muted">'+(S.err?'Não consegui buscar as salas. Confira a internet e toque em Atualizar.':S.done?'Nenhuma sala aberta agora. Crie uma!':'Procurando salas…')+'</li>';return}
+  $('rlist').innerHTML=ks.map(i=>{const r=S.found[i];const full=r.n>=NPL;return`<li><div><b>${esc(r.name||'Sala '+i)}</b><small>Sala ${i} · ${r.n}/${NPL} jogadores · ${r.run?'em partida':'esperando'}</small></div><button data-room="${i}" ${full?'disabled':''}>${full?'Cheia':'Entrar'}</button></li>`}).join('')+(S.done?'':'<li class="muted">Procurando mais…</li>');
+}
+$('rlist').addEventListener('click',e=>{const b=e.target.closest('button[data-room]');if(!b||b.disabled)return;getName();stopScan();leaveOnline();joinRoom(+b.dataset.room)});
+$('bRefresh').addEventListener('click',()=>{stopScan();scanRooms()});
 try{const n=localStorage.getItem('arena_nick');if(n)$('nick').value=n}catch(e){}
-{const h=location.hash.replace('#','').toUpperCase();if(/^[A-Z]{4}$/.test(h))$('code').value=h}
-$('bSolo').addEventListener('click',()=>{getName();leaveOnline();NET.mode='solo';newGame([{name:NET.name,ctrl:'local'}]);beginPlay()});
-$('bHost').addEventListener('click',()=>{getName();leaveOnline();hostRoom()});
-$('bJoin').addEventListener('click',()=>{getName();const c=$('code').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){lobbyMsg('Digite o código de 4 letras.');return}leaveOnline();joinRoom(c)});
+{const m=location.hash.match(/^#sala(\d+)$/i);if(m&&+m[1]>=1&&+m[1]<=MAX_ROOMS){NET.invite=+m[1];$('bInvite').textContent='Entrar na Sala '+m[1]+' (convite)';$('bInvite').classList.remove('hidden')}}
+$('bInvite').addEventListener('click',()=>{getName();stopScan();leaveOnline();joinRoom(NET.invite)});
+$('bSolo').addEventListener('click',()=>{getName();stopScan();leaveOnline();NET.mode='solo';newGame([{name:NET.name,ctrl:'local'}]);beginPlay()});
+$('bHost').addEventListener('click',()=>{getName();NET.roomName=($('rname').value.trim()||'Sala de '+NET.name).slice(0,24);stopScan();leaveOnline();hostRoom(1)});
 $('bStart').addEventListener('click',hostStart);
 $('bLeave').addEventListener('click',()=>{leaveOnline();showMenu();lobbyMsg('')});
-$('bCopy').addEventListener('click',async()=>{const link=location.origin+location.pathname+'#'+NET.code;const t='Bora jogar Arena dos Arqueiros! Código da sala: '+NET.code+'\n'+link;try{await navigator.clipboard.writeText(t);lobbyMsg('Convite copiado!')}catch(e){lobbyMsg('Link: '+link)}});
-$('again').addEventListener('click',()=>{const act=$('again').dataset.act;
-  if(act==='watch'){$('end').classList.add('hidden')}
-  else if(act==='new'){hostStart()}
+$('bCopy').addEventListener('click',async()=>{const link=location.origin+location.pathname+'#sala'+NET.roomNo;const t='Bora jogar Arena dos Arqueiros! Entra na minha sala ('+NET.roomName+'):\n'+link;try{await navigator.clipboard.writeText(t);lobbyMsg('Convite copiado!')}catch(e){lobbyMsg('Link: '+link)}});
+$('again').addEventListener('click',()=>{
+  if(NET.mode==='host')hostStart();
+  else if(NET.mode==='client'){netSend({k:'ready'});const ag=$('again');ag.disabled=true;ag.textContent='Pronto! Aguardando o anfitrião…'}
   else{newGame([{name:NET.name||'Você',ctrl:'local'}]);beginPlay()}});
-$('endMenu').addEventListener('click',()=>{leaveOnline();G=null;showMenu();lobbyMsg('')});
+function goMenu(){stopScan();leaveOnline();G=null;showMenu();lobbyMsg('')}
+$('deadMenu').addEventListener('click',goMenu);
+
+$('endMenu').addEventListener('click',goMenu);
 
 /* ---------- entrada ---------- */
 const keys={};let mouse={x:0,y:0,active:false},mouseDown=false,usingTouch=false,holdAcao=false;
@@ -832,6 +891,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
   requestAnimationFrame(frame)}
 /* fundo do menu: um mundo de demonstração */
 newGame([{name:'Você',ctrl:'local'}]);
+scanRooms();
 window.__arena={update,newGame,damage,get G(){return G},start(){started=true},NET};
 requestAnimationFrame(frame);
 }
