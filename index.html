@@ -75,6 +75,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 #rlist li:first-child{border-top:0}#rlist li div{flex:1}#rlist small{display:block;color:#cfe0c0;font-size:12px}
 #rlist button{width:auto;margin:0;min-height:42px;padding:0 16px;font-size:15px}
 .muted{opacity:.7;font-size:14px}
+#introList{list-style:none;padding:0;margin:8px 0}#introList li{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.1)}#introList li div{flex:1;min-width:0}#introList small{display:block;font-size:11px;color:#cfe0c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#introList em{font-style:normal;font-size:12px;color:#ffd27a;white-space:nowrap}#introList li.me b{color:#ffd27a}.dot{width:14px;height:14px;border-radius:4px;flex:none;border:2px solid rgba(0,0,0,.4)}
 h3{margin:14px 0 4px;font-size:16px}
 .rank{width:100%;border-collapse:collapse;font-size:14px}.rank td,.rank th{padding:5px 6px;text-align:left;border-bottom:1px solid rgba(255,255,255,.1)}.rank th{font-size:12px;color:#cfe0c0}.rank tr.me td{color:#ffd27a;font-weight:600}
 #deadBar{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:7;background:rgba(20,15,10,.85);border:1.5px solid #a8743f;border-radius:12px;padding:8px 10px 8px 14px;display:flex;align-items:center;gap:10px;font-size:13px;width:max-content;max-width:calc(100vw - 24px)}
@@ -114,6 +115,12 @@ h3{margin:14px 0 4px;font-size:16px}
   </details>
 </div></div>
 
+<div id="intro" class="ov hidden"><div class="card">
+  <h1>⚔️ Participantes</h1>
+  <p id="introSub" class="small"></p>
+  <ul id="introList"></ul>
+  <p id="introCount" class="code" style="font-size:22px;letter-spacing:0"></p>
+</div></div>
 <div id="deadBar" class="hidden"><span id="deadTxt"></span><button id="deadMenu">Sair</button></div>
 <div id="end" class="ov hidden"><div class="card">
   <h1 id="endTitle"></h1>
@@ -307,21 +314,37 @@ function finishMatch(w){
   G.winner=w;w.place=1;
   G.results=G.archers.slice().sort((x,y)=>(x.place||9)-(y.place||9)).map(x=>[x.name,x.place||1,x.kills,x.ctrl==='bot'&&!x.wasHuman?1:0]);
   if(NET.mode==='host'){updateRank(G.results);netBroadcast({k:'over',w:w.slot,res:G.results,rank:NET.rank})}
+  else if(NET.mode==='solo')updateRank(G.results);
   endMatchUI();
 }
 function endMatchUI(){if(G.winner===G.player)G.place=1;G.over=true;setTimeout(()=>{hideDead();showEnd()},900)}
 const PTS=[0,10,7,5,4,3,2,1,1];
-function loadRank(){try{return JSON.parse(localStorage.getItem('arena_rank_v1')||'{}')||{}}catch(e){return{}}}
-function rankTop(r){r=r||loadRank();return Object.entries(r).map(([n,e])=>[n,e.pts,e.wins,e.kills,e.games]).sort((x,y)=>y[1]-x[1]||y[2]-x[2]).slice(0,10)}
-function updateRank(res){const r=loadRank();for(const [name,place,kills,bot] of res){if(bot)continue;const e=r[name]||(r[name]={pts:0,wins:0,kills:0,games:0});e.games++;e.kills+=kills;if(place===1)e.wins++;e.pts+=(PTS[place]||1)+kills*2}try{localStorage.setItem('arena_rank_v1',JSON.stringify(r))}catch(e){}NET.rank=rankTop(r)}
-function rankHTML(rk){if(!rk||!rk.length)return'<p class="small">Ainda sem partidas nesta sala.</p>';return'<table class="rank"><tr><th>#</th><th>Jogador</th><th>Pts</th><th>Vit.</th><th>Abat.</th></tr>'+rk.map((e,i)=>`<tr${e[0]===NET.name?' class="me"':''}><td>${i+1}</td><td>${esc(e[0])}</td><td>${e[1]}</td><td>${e[2]}</td><td>${e[3]}</td></tr>`).join('')+'</table><p class="small">Pontos: 1º = 10, 2º = 7, 3º = 5, 4º = 4… e +2 por abate.</p>'}
+const rankKey=()=>NET.mode==='solo'?'arena_rank_solo':'arena_rank_v1';
+function loadRank(){try{return JSON.parse(localStorage.getItem(rankKey())||'{}')||{}}catch(e){return{}}}
+function rankAll(r){r=r||loadRank();return Object.entries(r).map(([n,e])=>[n,e.pts,e.wins,e.kills,e.games,e.bot?1:0]).sort((x,y)=>y[1]-x[1]||y[2]-x[2]||y[3]-x[3])}
+function rankTop(r){return rankAll(r).slice(0,10)}
+function updateRank(res){const r=loadRank();for(const [name,place,kills,bot] of res){const e=r[name]||(r[name]={pts:0,wins:0,kills:0,games:0});if(bot)e.bot=true;else delete e.bot;e.games++;e.kills+=kills;if(place===1)e.wins++;e.pts+=(PTS[place]||1)+kills*2}try{localStorage.setItem(rankKey(),JSON.stringify(r))}catch(e){}NET.rank=rankTop(r)}
+function rankHTML(rk){if(!rk||!rk.length)return'<p class="small">Ainda sem partidas aqui.</p>';return'<table class="rank"><tr><th>#</th><th>Jogador</th><th>Pts</th><th>Vit.</th><th>Abat.</th></tr>'+rk.map((e,i)=>`<tr${e[0]===NET.name&&!e[5]?' class="me"':''}><td>${i+1}</td><td>${esc(e[0])}${e[5]?' 🤖':''}</td><td>${e[1]}</td><td>${e[2]}</td><td>${e[3]}</td></tr>`).join('')+'</table><p class="small">Pontos: 1º = 10, 2º = 7, 3º = 5, 4º = 4… e +2 por abate. 🤖 = bot</p>'}
+function buildIntro(){const all=rankAll(),pos={};all.forEach((e,i)=>{pos[e[0]]=[i+1,e[1],e[2],e[4]]});
+  return G.archers.map(a=>{const r=pos[a.name];return[a.name,a.ci,a.ctrl==='bot'&&!a.wasHuman?1:0,r?r[0]:0,r?r[1]:0,r?r[2]:0,r?r[3]:0,a.pers?a.pers.desc:'']}).sort((x,y)=>(x[3]||999)-(y[3]||999))}
+let introTimer=null;
+function showIntro(list,secs,mySlotName,cb){
+  started=false;$('start').classList.add('hidden');$('end').classList.add('hidden');hideDead();closeCraft();
+  $('introSub').textContent=NET.mode==='solo'?'Classificação no modo sozinho':'Classificação nesta sala';
+  $('introList').innerHTML=list.map(r=>`<li${r[0]===mySlotName&&!r[2]?' class="me"':''}><span class="dot" style="background:${COLORS[r[1]][0]}"></span><div><b>${esc(r[0])}${r[2]?' 🤖':''}</b>${r[7]?`<small>${esc(r[7])}</small>`:''}</div><em>${r[3]?`${r[3]}º · ${r[4]} pts · ${r[5]} vit.`:'Estreante'}</em></li>`).join('');
+  $('intro').classList.remove('hidden');
+  let n=secs;const tick=()=>{$('introCount').textContent='Começa em '+n+'…';if(n--<=0){clearInterval(introTimer);introTimer=null;$('intro').classList.add('hidden');cb()}};
+  if(introTimer)clearInterval(introTimer);tick();introTimer=setInterval(tick,1000);
+}
+function cancelIntro(){if(introTimer){clearInterval(introTimer);introTimer=null}$('intro').classList.add('hidden')}
+function startSolo(){NET.mode='solo';newGame([{name:NET.name||'Você',ctrl:'local'}]);showIntro(buildIntro(),4,NET.name,beginPlay)}
 function showEnd(){
   if(!G||!G.winner)return;
   const p=G.player,win=G.winner===p;
   $('endTitle').textContent=win?'🏆 Vitória!':'🏁 Fim de partida';
   let h=`<p>Vencedor: <b>${esc(G.winner.name)}</b><br>Você: <b>${G.place||'-'}º lugar</b> · ${p.kills} abates · ${mmss(G.t)}</p>`;
   if(G.results)h+='<h3>Resultado</h3><table class="rank">'+G.results.map(r=>`<tr${r[0]===p.name&&!r[3]?' class="me"':''}><td>${r[1]}º</td><td>${esc(r[0])}${r[3]?' <small>bot</small>':''}</td><td>${r[2]} abates</td></tr>`).join('')+'</table>';
-  if(NET.mode!=='solo')h+='<h3>Ranking da sala</h3>'+rankHTML(NET.rank)+'<p id="readyTxt" class="small"></p>';
+  h+='<h3>'+(NET.mode==='solo'?'Ranking do modo sozinho':'Ranking da sala')+'</h3>'+rankHTML(NET.rank)+(NET.mode!=='solo'?'<p id="readyTxt" class="small"></p>':'');
   $('endText').innerHTML=h;
   const ag=$('again');ag.disabled=false;ag.textContent='Jogar novamente';
   $('end').classList.remove('hidden');closeCraft();updReady();
@@ -655,11 +678,11 @@ function hostRoom(i){
 }
 function hostStart(){
   const hs=[{name:NET.name,ctrl:'local'}];for(const [pid,c] of NET.conns){c.ready=false;if(c.conn.open)hs.push({name:c.name,ctrl:'remote',pid})}
-  newGame(hs);NET.inMatch=true;NET.sendT=0;
+  newGame(hs);NET.inMatch=true;NET.sendT=0;const intro=buildIntro();
   const trees=G.trees.map(t=>[Math.round(t.x),Math.round(t.y),Math.round(t.crown)]);
   const A=G.archers.map(a=>[a.name,a.ctrl==='bot'?0:1]);
-  for(const a of G.archers)if(a.ctrl==='remote'){const c=NET.conns.get(a.pid);try{c.conn.send({k:'init',slot:a.slot,trees,A})}catch(e){}}
-  hostLobbyUpdate();beginPlay();
+  for(const a of G.archers)if(a.ctrl==='remote'){const c=NET.conns.get(a.pid);try{c.conn.send({k:'init',slot:a.slot,trees,A,intro})}catch(e){}}
+  hostLobbyUpdate();showIntro(intro,5,NET.name,beginPlay);
 }
 
 /* ---------- rede: convidado ---------- */
@@ -696,7 +719,7 @@ function clientInit(m){
   G.archers=m.A.map((d,i)=>{const a=makeArcher(i,d[0],d[1]?'remote':'bot');return a});
   G.player=G.archers[m.slot];G.player.isPlayer=true;G.player.ctrl='local';NET.slot=m.slot;
   G.cam.x=G.player.x;G.cam.y=G.player.y;G.amap=new Map();
-  NET.inMatch=true;NET.inT=0;beginPlay();
+  NET.inMatch=true;NET.inT=0;showIntro(m.intro||[],5,NET.name,beginPlay);
 }
 function applySnap(m){
   G.t=m.t;G.zone.r=m.zr;G.alive=m.al;const now=performance.now()/1000;
@@ -754,7 +777,7 @@ function leaveOnline(){
 /* ---------- menu ---------- */
 function lobbyMsg(t){$('lmsg').textContent=t}
 function renderPlist(names){$('plist').innerHTML=names.map(n=>'<li>🏹 '+esc(n)+'</li>').join('')+(names.length<NPL?`<li style="opacity:.6">+ ${NPL-names.length} bots completam a partida</li>`:'')}
-function showMenu(){$('start').classList.remove('hidden');$('menu').classList.remove('hidden');$('lobby').classList.add('hidden');$('end').classList.add('hidden');hideDead();scanRooms()}
+function showMenu(){cancelIntro();$('start').classList.remove('hidden');$('menu').classList.remove('hidden');$('lobby').classList.add('hidden');$('end').classList.add('hidden');hideDead();scanRooms()}
 function showLobby(isHost){
   stopScan();
   $('start').classList.remove('hidden');$('end').classList.add('hidden');$('menu').classList.add('hidden');$('lobby').classList.remove('hidden');
@@ -794,7 +817,7 @@ $('bRefresh').addEventListener('click',()=>{stopScan();scanRooms()});
 try{const n=localStorage.getItem('arena_nick');if(n)$('nick').value=n}catch(e){}
 {const m=location.hash.match(/^#sala(\d+)$/i);if(m&&+m[1]>=1&&+m[1]<=MAX_ROOMS){NET.invite=+m[1];$('bInvite').textContent='Entrar na Sala '+m[1]+' (convite)';$('bInvite').classList.remove('hidden')}}
 $('bInvite').addEventListener('click',()=>{getName();stopScan();leaveOnline();joinRoom(NET.invite)});
-$('bSolo').addEventListener('click',()=>{getName();stopScan();leaveOnline();NET.mode='solo';newGame([{name:NET.name,ctrl:'local'}]);beginPlay()});
+$('bSolo').addEventListener('click',()=>{getName();stopScan();leaveOnline();startSolo()});
 $('bHost').addEventListener('click',()=>{getName();NET.roomName=($('rname').value.trim()||'Sala de '+NET.name).slice(0,24);stopScan();leaveOnline();hostRoom(1)});
 $('bStart').addEventListener('click',hostStart);
 $('bLeave').addEventListener('click',()=>{leaveOnline();showMenu();lobbyMsg('')});
@@ -802,8 +825,8 @@ $('bCopy').addEventListener('click',async()=>{const link=location.origin+locatio
 $('again').addEventListener('click',()=>{
   if(NET.mode==='host')hostStart();
   else if(NET.mode==='client'){netSend({k:'ready'});const ag=$('again');ag.disabled=true;ag.textContent='Pronto! Aguardando o anfitrião…'}
-  else{newGame([{name:NET.name||'Você',ctrl:'local'}]);beginPlay()}});
-function goMenu(){stopScan();leaveOnline();G=null;showMenu();lobbyMsg('')}
+  else startSolo()});
+function goMenu(){cancelIntro();stopScan();leaveOnline();G=null;showMenu();lobbyMsg('')}
 $('deadMenu').addEventListener('click',goMenu);
 
 $('endMenu').addEventListener('click',goMenu);
