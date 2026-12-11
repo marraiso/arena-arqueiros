@@ -101,6 +101,7 @@ h3{margin:14px 0 4px;font-size:16px}
     <div id="lrank"></div>
   </div>
   <p id="lmsg" class="small"></p>
+  <details class="small"><summary>Conheça os 20 bots</summary><ul id="botlist" style="padding-left:18px;line-height:1.45"></ul></details>
   <details class="small"><summary>Como jogar</summary>
     <ol>
       <li>Corte árvores com o machado pra ganhar madeira.</li>
@@ -217,7 +218,8 @@ function newGame(humans){
   let tries=0;while(G.trees.length<620&&tries<30000){tries++;const p=randInCircle(R-70);if(SPAWNS.some(s=>d2(p.x,p.y,s.x,s.y)<90*90))continue;if(d2(p.x,p.y,0,0)<(CENTER_R-150)**2)continue;addTree(p.x,p.y)}
   buildGrid();makeDecor();
   const slots=new Array(NPL).fill(null);humans.forEach((h,i)=>{slots[SLOT_PREF[i]]=h});
-  for(let i=0;i<NPL;i++){const h=slots[i];const a=makeArcher(i,h?h.name:'Bot '+LBL[i],h?h.ctrl:'bot');if(h){a.pid=h.pid||null}G.archers.push(a);if(h&&h.ctrl==='local'){a.isPlayer=true;G.player=a}}
+  const pers=pickPersonalities(NPL);let pi=0;
+  for(let i=0;i<NPL;i++){const h=slots[i];const P=h?null:pers[pi++];const a=makeArcher(i,h?h.name:P.nome,h?h.ctrl:'bot');if(h){a.pid=h.pid||null}else{a.pers=P;a.ai.step=0;a.ai.ready=false;a.ai.sleepT=P.sleep||0;startStep(a)}G.archers.push(a);if(h&&h.ctrl==='local'){a.isPlayer=true;G.player=a}}
   for(const k in ANIMAL_COUNT)for(let i=0;i<ANIMAL_COUNT[k];i++)spawnAnimal(k);
   spawnAnimal('urso',0,0);
   G.cam.x=G.player.x;G.cam.y=G.player.y;
@@ -248,7 +250,7 @@ function doAction(a){
   a.face=angTo(a,tg.o);
   if(tg.kind==='tree'){
     const t=tg.o;t.hp-=chopOf(a);t.shake=0.25;addXP(a,'forca',1);particles(t.x,t.y,'#c08a4a',5,90);
-    if(t.hp<=0){t.down=true;t.regrow=75;G.treesDirty=true;give(a,'madeira',3);floatTo(a,t.x,t.y-30,'+3 🪵','#ffe2a8')}
+    if(t.hp<=0){t.down=true;t.regrow=75;G.treesDirty=true;give(a,'madeira',3);a.woodGot=(a.woodGot||0)+3;floatTo(a,t.x,t.y-30,'+3 🪵','#ffe2a8')}
   }else damage(tg.o,meleeOf(a),a,false);
 }
 function doDash(a){if(!a.alive||a.dashCd>0)return;let dx=a.mvx,dy=a.mvy;if(!dx&&!dy){dx=Math.cos(a.face);dy=Math.sin(a.face)}const l=Math.hypot(dx,dy)||1;a.dashVx=dx/l*720;a.dashVy=dy/l*720;a.dashT=0.18;a.dashCd=5;if(NET.mode!=='client')particles(a.x,a.y,'rgba(255,255,255,.8)',8,80)}
@@ -266,7 +268,7 @@ function arrowLife(a){return a.arco===2?0.95:0.75}
 function shoot(a){
   if(!a.alive||!a.arco||a.shootCd>0||!arrowsOf(a))return false;
   let pena=false;if(a.flechasP>0){a.flechasP--;pena=true}else a.flechas--;
-  a.shootCd=(a.arco===2?0.5:0.65)*(a.ctrl==='bot'?1.5:1);
+  a.shootCd=(a.arco===2?0.5:0.65)*(a.ctrl==='bot'?(a.pers?a.pers.fire:1.5):1);
   const spd=arrowSpeed(a,pena);let dmg=(a.arco===2?6:4)+(pena?2:0);const crit=Math.random()<critOf(a);if(crit)dmg*=2;
   const an=a.face;
   G.arrows.push({x:a.x+Math.cos(an)*(a.r+6),y:a.y+Math.sin(an)*(a.r+6),vx:Math.cos(an)*spd,vy:Math.sin(an)*spd,life:arrowLife(a),owner:a,dmg,crit,pena,dead:false});
@@ -281,7 +283,7 @@ function damage(tg,amt,src,crit){
   else{if(src){tg.lastHitBy=src;tg.lastHitT=4}if(tg===G.player)shakeT=0.2;if(tg.hp<=0)killArcher(tg,src)}
 }
 function killAnimal(m,src){
-  m.alive=false;particles(m.x,m.y,m.T.color,10,140);
+  m.alive=false;if(src&&!src.T)src.akills=(src.akills||0)+1;particles(m.x,m.y,m.T.color,10,140);
   for(const k in m.T.drops)G.drops.push({id:G.nextId++,x:m.x+rand(-14,14),y:m.y+rand(-14,14),item:k,qty:m.T.drops[k],t:0.3});
   if(src&&!src.T)toastTo(src,m.T.nome+' abatido!');
 }
@@ -290,7 +292,8 @@ function killArcher(a,src){
   a.alive=false;a.hp=0;particles(a.x,a.y,a.color,18,180);
   for(const k in a.inv)if(a.inv[k]>0)G.drops.push({id:G.nextId++,x:a.x+rand(-22,22),y:a.y+rand(-22,22),item:k,qty:a.inv[k],t:0.3});
   for(let i=0;i<Math.min(arrowsOf(a),12);i++)dropArrow(a.x+rand(-25,25),a.y+rand(-25,25));
-  if(src&&src.kills!==undefined&&src!==a)src.kills++;
+  if(src&&src.kills!==undefined&&src!==a){src.kills++;if(src.ctrl==='bot'&&src.pers&&src.alive)say(src,src.pers.kill,'#ffe28a')}
+  if(a.ctrl==='bot'&&a.pers)say(a,a.pers.die,'#ffc4b0');
   G.alive=G.archers.filter(x=>x.alive).length;a.place=G.alive+1;
   const msg=nameOf(src)+' eliminou '+a.name;
   for(const h of G.archers)toastTo(h,h===a?nameOf(src)+' te eliminou!':msg,'#ff9c9c');
@@ -350,65 +353,162 @@ function remoteUpdate(a,dt){
 const bearAlive=()=>G.animals.some(m=>m.type==='urso'&&m.alive);
 function nearestTree(a){let b=null,bd=1e9;const zr=(G.zone.r-40)**2,bear=bearAlive();for(const t of G.trees){if(t.down)continue;const q0=t.x*t.x+t.y*t.y;if(q0>zr||(bear&&q0<450*450))continue;const d=d2(a.x,a.y,t.x,t.y);if(d<bd){bd=d;b=t}}return b}
 function aimLead(a,tg){const spd=arrowSpeed(a,a.flechasP>0);const t=dist(a,tg)/spd*0.7;return Math.atan2(tg.y+(tg.vy||0)*t-a.y,tg.x+(tg.vx||0)*t-a.x)}
+/* ---------- bots com personalidade ---------- */
+/* plan: passos em ordem; o último se repete. g: kill|upgrade|hide|wood|hunt|animals|bear|stalk|roam|loot|patrol */
+const PERS=[
+  {nome:'Robin Rude',desc:'Caça 1 jogador logo cedo, depois faz upgrades e volta pra caçada',plan:[{g:'kill',n:1},{g:'upgrade'},{g:'kill'}],acc:0.12,fire:1.4,range:280,courage:0.25,sense:1300,kill:'Mais um pro meu currículo!',die:'Isso foi sorte sua!'},
+  {nome:'Kleber Kamikaze',desc:'Parte pra cima de todo mundo e nunca foge',plan:[{g:'kill'}],acc:0.2,fire:1.2,range:200,courage:0,sense:1600,kill:'AAAAAAAAAH!',die:'Valeu a pena!'},
+  {nome:'Dona Flechinha',desc:'Faz todos os upgrades e espera escondida com mira certeira',plan:[{g:'upgrade'},{g:'hide'}],acc:0.05,fire:1.5,range:380,courage:0.35,sense:600,kill:'Na mosca, querido.',die:'Meus óculos!'},
+  {nome:'Tião Moita',desc:'Se esconde atrás de uma árvore e só atira em quem chega perto',plan:[{g:'hide'}],acc:0.1,fire:1.5,range:300,courage:0.3,sense:340,kill:'Ninguém me viu…',die:'Como me acharam?!'},
+  {nome:'Zé Machadada',desc:'Junta madeira e resolve tudo no machado',plan:[{g:'wood',n:12},{g:'kill'}],acc:0.2,fire:1.8,range:250,courage:0.15,sense:1100,melee:true,kill:'Machado resolve tudo!',die:'Devia ter trazido um arco…'},
+  {nome:'Lindomar Lenhador',desc:'Vira lenhador profissional antes de pensar em briga',plan:[{g:'wood',n:24},{g:'upgrade'},{g:'roam'}],acc:0.14,fire:1.5,range:280,courage:0.3,sense:500,kill:'Derrubei mais um!',die:'Minha madeira não!'},
+  {nome:'Juvenal Coelheiro',desc:'Caça 6 bichos, faz upgrade e depois caça gente',plan:[{g:'hunt',n:6},{g:'upgrade'},{g:'kill'}],acc:0.1,fire:1.4,range:260,courage:0.3,sense:900,kill:'Achei que era um coelho.',die:'Os coelhos vão me vingar…'},
+  {nome:'Cremilda Ursa',desc:'Se prepara e vai enfrentar o urso do centro',plan:[{g:'upgrade'},{g:'bear'},{g:'kill'}],acc:0.1,fire:1.4,range:300,courage:0.2,sense:1000,kill:'Pensa que é urso?',die:'Ainda pego aquele urso!'},
+  {nome:'Gegê Medrosa',desc:'Foge de todo mundo, caça bichinhos e se esconde no final',plan:[{g:'animals',n:4},{g:'hide'}],acc:0.15,fire:1.5,range:350,courage:1,sense:320,coward:true,kill:'Foi sem querer!',die:'Eu sabia que não devia ter vindo!'},
+  {nome:'Doutor Calculista',desc:'Só luta depois de fazer todos os upgrades',plan:[{g:'upgrade'},{g:'wood',n:9},{g:'kill'}],acc:0.07,fire:1.3,range:340,courage:0.4,sense:1200,kill:'Tudo calculado.',die:'Erro de arredondamento…'},
+  {nome:'Rosinha Rasteira',desc:'Segue alguém de longe e ataca quando a pessoa se distrai',plan:[{g:'stalk'}],acc:0.1,fire:1.4,range:300,courage:0.3,sense:1500,kill:'Tava atrás de você o tempo todo.',die:'Fui descoberta!'},
+  {nome:'Biriba Bate-Mato',desc:'Corre o mapa inteiro sem parar e atira em quem cruzar o caminho',plan:[{g:'roam'}],acc:0.16,fire:1.4,range:260,courage:0.35,sense:450,fast:true,kill:'Nem vi, já passei!',die:'Tropecei!'},
+  {nome:'Dorival Dorminhoco',desc:'Dorme os primeiros 25 segundos e depois acorda bravo',plan:[{g:'kill'}],acc:0.12,fire:1.4,range:280,courage:0.25,sense:1200,sleep:25,kill:'Acordei inspirado!',die:'Só mais 5 minutinhos…'},
+  {nome:'Neide Naturalista',desc:'Só caça bichos e só briga com quem mexer com ela',plan:[{g:'animals'}],acc:0.08,fire:1.4,range:280,courage:0.3,sense:0,kill:'Desculpa, natureza.',die:'Volto como passarinho.'},
+  {nome:'Cabo Fuzuê',desc:'Faz ronda na beira da zona pegando os atrasados',plan:[{g:'upgrade'},{g:'patrol'}],acc:0.1,fire:1.4,range:300,courage:0.3,sense:650,kill:'Ronda concluída!',die:'Recuar! Recuar!'},
+  {nome:'Wanderléia Vingativa',desc:'Persegue quem tem mais abates, ou quem bateu nela',plan:[{g:'kill',lead:true}],acc:0.1,fire:1.4,range:280,courage:0.2,sense:2200,kill:'Isso é pelo que você fez!',die:'Isso não vai ficar assim!'},
+  {nome:'Marquinho Catador',desc:'Vive pegando o que os outros deixam cair',plan:[{g:'loot'}],acc:0.14,fire:1.5,range:300,courage:0.4,sense:350,kill:'Isso aí agora é meu.',die:'Só vim pegar umas coisinhas…'},
+  {nome:'Zuleica Zoeira',desc:'Muda de ideia a cada 30 segundos',plan:[{g:'kill'}],acc:0.15,fire:1.4,range:280,courage:0.3,sense:900,random:true,kill:'Kkkkkkkk!',die:'Mudei de ideia!'},
+  {nome:'Cleitom Mira Torta',desc:'Atira sem parar e erra quase tudo',plan:[{g:'kill'}],acc:0.32,fire:0.8,range:240,courage:0.2,sense:1200,kill:'Eu mirei mesmo, tá?',die:'Juro que tava mirando…'},
+  {nome:'Jorjão Faz-Tudo',desc:'Um abate, uns bichos, upgrades, emboscada e caçada',plan:[{g:'kill',n:1},{g:'hunt',n:3},{g:'upgrade'},{g:'hide',t:45},{g:'kill'}],acc:0.1,fire:1.4,range:290,courage:0.3,sense:1000,kill:'Faço de tudo um pouco!',die:'Faltou fazer isso aí…'},
+];
+const RANDOM_GOALS=['kill','hide','hunt','roam','loot','upgrade'];
+$('botlist').innerHTML=PERS.map(P=>`<li><b>${esc(P.nome)}</b>: ${esc(P.desc)}. <i>“${esc(P.kill)}”</i></li>`).join('');
+function pickPersonalities(n){const pool=PERS.slice();for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return pool.slice(0,n)}
+function say(a,txt,color){floatText(a.x,a.y-80,'💬 '+txt,color||'#fff6c0')}
+function curStep(a){const ai=a.ai,P=a.pers;if(ai.random)return ai.random;return P.plan[Math.min(ai.step,P.plan.length-1)]}
+function startStep(a){const ai=a.ai;ai.stepT=0;ai.k0=a.kills;ai.a0=a.akills||0;ai.w0=a.woodGot||0;ai.spot=null}
+function stepDone(a,st){const ai=a.ai;
+  switch(st.g){
+    case 'kill':return st.n?a.kills-ai.k0>=st.n:false;
+    case 'hunt':case 'animals':return st.n?(a.akills||0)-ai.a0>=st.n:false;
+    case 'wood':return (a.woodGot||0)-ai.w0>=st.n;
+    case 'upgrade':return (a.arco===2&&a.aljava>=30)||ai.stepT>150;
+    case 'bear':return !bearAlive()||ai.stepT>120;
+    case 'hide':return st.t?ai.stepT>st.t:false;
+  }return false}
+function nearestEnemy(a,range,filter){let b=null,bd=range;for(const o of G.archers){if(o===a||!o.alive)continue;if(filter&&!filter(o))continue;const d=dist(a,o);if(d<bd){bd=d;b=o}}return b}
+function nearestAnimal(a,range,types){let b=null,bd=range;for(const m of G.animals){if(!m.alive||(types&&!types.includes(m.type))||(!types&&m.type==='urso'))continue;const d=dist(a,m);if(d<bd){bd=d;b=m}}return b}
+function hideSpot(a){let b=null,bd=1e9;const zr=G.zone.r*0.75;for(const t of G.trees){if(t.down)continue;const q=Math.hypot(t.x,t.y);if(q>zr||q<450)continue;const d=dist(a,t);if(d<bd){bd=d;b=t}}return b}
 function botThink(a){
-  const ai=a.ai;
-  if(a.hp<a.maxHp*0.5)craft(a,'bandagem');
+  const ai=a.ai,P=a.pers;
+  /* fabricação */
+  if(a.hp<a.maxHp*0.6)craft(a,'bandagem');
   if(!a.arco&&a.inv.madeira>=4)craft(a,'arco');
   if(a.arco===1&&a.inv.presa>=2&&a.inv.madeira>=3)craft(a,'reforcado');
   if(a.aljava<30&&a.inv.couro>=2)craft(a,'aljava');
-  if(a.arco){let k=0;while(k++<12&&arrowsOf(a)<a.aljava&&a.inv.madeira>=1){if(!(a.inv.pena>=1&&craft(a,'flechasP')))craft(a,'flechas')}}
-  if(Math.hypot(a.x-ai.lastX,a.y-ai.lastY)<6&&ai.state!=='fight'&&ai.state!=='hunt'&&!(ai.state==='tree'&&ai.tree&&dist(a,ai.tree)<a.r+ai.tree.r+24)){ai.unstickT=0.7;const an=Math.random()*TAU;ai.unx=Math.cos(an);ai.uny=Math.sin(an)}
+  const st=curStep(a),saving=st.g==='upgrade'&&a.arco===1;
+  if(a.arco){let k=0;while(k++<12&&arrowsOf(a)<(ai.ready?a.aljava:12)&&a.inv.madeira>=(saving&&arrowsOf(a)>=8?4:1)){if(!(a.inv.pena>=1&&craft(a,'flechasP')))craft(a,'flechas')}}
+  if(!ai.ready&&a.arco&&arrowsOf(a)>=12){ai.ready=true;startStep(a)}
+  /* travado em árvore */
+  if(Math.hypot(a.x-ai.lastX,a.y-ai.lastY)<6&&!['fight','hunt','hide','sleep'].includes(ai.state)&&!(ai.state==='tree'&&ai.tree&&dist(a,ai.tree)<a.r+ai.tree.r+24)){ai.unstickT=0.7;const an=Math.random()*TAU;ai.unx=Math.cos(an);ai.uny=Math.sin(an)}
   ai.lastX=a.x;ai.lastY=a.y;
-  const has=a.arco&&arrowsOf(a)>0;
-  const sense=a.eagleT>0?900:480;
-  let enemy=null,ed=1e9;for(const o of G.archers){if(o===a||!o.alive)continue;const d=dist(a,o);if(d<sense&&d<ed){ed=d;enemy=o}}
-  const prev=ai.state;
-  const agg=a.lastHitBy&&a.lastHitBy.alive?a.lastHitBy:null;
-  const outZone=Math.hypot(a.x,a.y)>G.zone.r*0.9;
+  const has=a.arco&&arrowsOf(a)>0,prev=ai.state;
+  const set=(s,t)=>{ai.state=s;ai.target=t||null};
+  /* dormindo */
+  if(ai.sleepT>0){if(a.lastHitBy){ai.sleepT=0;say(a,'Hã?! Quem foi?!')}else{set('sleep');return}}
+  /* zona */
+  if(Math.hypot(a.x,a.y)>G.zone.r*0.92){const e=nearestEnemy(a,200);if(e&&has)set('fight',e);else{set('roam');ai.wp={x:a.x*0.3,y:a.y*0.3};ai.wpT=3}return}
+  /* urso perto */
   const bear=G.animals.find(m=>m.type==='urso'&&m.alive&&dist(a,m)<280);
-  if(bear&&!(has&&arrowsOf(a)>=10)){ai.state='flee';ai.target=bear}
-  else if(enemy&&has){ai.state='fight';ai.target=enemy}
-  else if(enemy&&ed<170){ai.state='melee';ai.target=enemy}
-  else if(agg&&agg.type==='urso'){ai.state='flee';ai.target=agg}
-  else if(agg&&agg.T){ai.state=has?'hunt':'melee';ai.target=agg}
-  else if(outZone){ai.state='roam';ai.wp={x:0,y:0};ai.wpT=3}
-  else if(!a.arco||(arrowsOf(a)<4&&a.inv.madeira<1)){ai.state='tree'}
-  else{
-    let loot=null,ld=220*220;for(const d of G.drops){const q=d2(a.x,a.y,d.x,d.y);if(q<ld){ld=q;loot=d}}
-    if(loot){ai.state='loot';ai.target=loot}
-    else{
-      let prey=null,pd=350;if(has&&arrowsOf(a)>=4)for(const m of G.animals){if(!m.alive||m.type==='urso')continue;const d=dist(a,m);if(d<pd){pd=d;prey=m}}
-      if(prey){ai.state='hunt';ai.target=prey}else if(ai.state!=='roam'){ai.state='roam';ai.wp=null}
-    }
+  if(bear&&!(st.g==='bear'&&has&&arrowsOf(a)>=8)){set('flee',bear);return}
+  /* medo / vida baixa */
+  const close=nearestEnemy(a,P.coward?380:420);
+  if(close&&(P.coward||a.hp<a.maxHp*P.courage)&&!(P.coward&&a.lastHitBy===close&&dist(a,close)<120)){set('flee',close);return}
+  /* revide */
+  const agg=a.lastHitBy&&a.lastHitBy.alive?a.lastHitBy:null;
+  if(agg&&!agg.T&&dist(a,agg)<700){set(has&&!(P.melee&&dist(a,agg)<220)?'fight':'melee',agg);return}
+  if(agg&&agg.T){set(has?'hunt':'melee',agg);return}
+  /* preparo: madeira pro arco + 12 flechas */
+  if(!ai.ready){const e=nearestEnemy(a,170);if(e){set(has?'fight':'melee',e);return}
+    if(!a.arco||a.inv.madeira<Math.ceil((12-arrowsOf(a))/3)||!has)set('tree');else set('tree');return}
+  /* munição */
+  if(!has&&!P.melee){const e=nearestEnemy(a,150);if(e){set('melee',e);return}set('tree');return}
+  /* troca de passo */
+  if(!ai.random&&stepDone(a,st)&&ai.step<P.plan.length-1){ai.step++;startStep(a);const ns=curStep(a);const fr={kill:'Hora da caçada!',upgrade:'Preciso de equipamento melhor…',hide:'Vou ficar quietinho aqui.',hunt:'Hora de caçar bicho!',bear:'Cadê aquele urso?!',wood:'Mais madeira!',roam:'Bora dar uma volta!',patrol:'Iniciando ronda!',loot:'Quem perdeu isso?'}[ns.g];if(fr)say(a,fr)}
+  if(P.random&&(ai.randT=(ai.randT||0)-0.3)<=0){ai.randT=30;ai.random={g:RANDOM_GOALS[Math.floor(Math.random()*RANDOM_GOALS.length)]};startStep(a);say(a,{kill:'Agora eu quero briga!',hide:'Agora vou me esconder!',hunt:'Agora vou caçar bicho!',roam:'Agora vou passear!',loot:'Agora vou catar coisa!',upgrade:'Agora vou me equipar!'}[ai.random.g])}
+  const g=(ai.random||st).g;
+  const opp=r=>{const e=nearestEnemy(a,r);if(e){set(P.melee&&dist(a,e)<260?'melee':'fight',e);return true}return false};
+  switch(g){
+    case 'kill':{
+      let e=null;
+      if(st.lead){let best=-1;for(const o of G.archers){if(o===a||!o.alive)continue;if(o.kills>best){best=o.kills;e=o}}if(best<=0)e=nearestEnemy(a,P.sense)}
+      else e=nearestEnemy(a,P.sense);
+      if(e){set(P.melee&&dist(a,e)<300?'melee':'fight',e);return}
+      if(arrowsOf(a)<8&&a.inv.madeira<1){set('tree');return}
+      if(ai.state!=='roam'){set('roam');ai.wp=null}return}
+    case 'hide':{
+      if(opp(P.sense||320))return;
+      if(!ai.spot||ai.spot.down||Math.hypot(ai.spot.x,ai.spot.y)>G.zone.r*0.85)ai.spot=hideSpot(a);
+      if(ai.spot){set('hide',ai.spot);return}set('roam');return}
+    case 'wood':{if(opp(250))return;set('tree');return}
+    case 'hunt':case 'animals':{
+      if(g==='hunt'&&opp(300))return;
+      const m=nearestAnimal(a,900);if(m){set('hunt',m);return}
+      if(ai.state!=='roam'){set('roam');ai.wp=null}return}
+    case 'upgrade':{
+      if(opp(300))return;
+      let need=null;
+      if(a.arco<2&&a.inv.presa<2)need=['javali'];
+      else if(a.aljava<30&&a.inv.couro<2)need=['coelho'];
+      else if(a.inv.pena<3)need=['ave'];
+      if(a.arco<2&&a.inv.presa>=2&&a.inv.madeira<3){set('tree');return}
+      if(need){const m=nearestAnimal(a,1100,need)||nearestAnimal(a,500);if(m){set('hunt',m);return}}
+      if(ai.state!=='roam'){set('roam');ai.wp=null}return}
+    case 'bear':{const b=G.animals.find(m=>m.type==='urso'&&m.alive);if(b&&arrowsOf(a)>=8){set('hunt',b);return}if(opp(300))return;set('tree');return}
+    case 'stalk':{
+      const t=ai.target&&ai.target.alive&&!ai.target.T&&ai.state==='stalk'?ai.target:nearestEnemy(a,P.sense);
+      if(!t){set('roam');return}
+      const weak=t.hp<t.maxHp*0.5||t.lastHitT>0||dist(a,t)<240;
+      set(weak?'fight':'stalk',t);return}
+    case 'roam':{if(opp(P.sense))return;if(ai.state!=='roam'){set('roam');ai.wp=null}return}
+    case 'patrol':{if(opp(P.sense))return;set('patrol');return}
+    case 'loot':{
+      let loot=null,ld=1200*1200;for(const d of G.drops){const q=d2(a.x,a.y,d.x,d.y);if(q<ld){ld=q;loot=d}}
+      if(loot&&ld>60*60&&!nearestEnemy(a,250)){set('loot',loot);return}
+      if(opp(P.sense))return;if(ai.state!=='roam'){set('roam');ai.wp=null}return}
   }
-  if(ai.state==='fight'&&prev!=='fight')a.shootCd=Math.max(a.shootCd,0.6);
+  if(ai.state==='fight'&&prev!=='fight')a.shootCd=Math.max(a.shootCd,0.5);
 }
 function botControl(a,dt){
-  const ai=a.ai;ai.think-=dt;if(ai.think<=0){ai.think=0.25+Math.random()*0.15;botThink(a)}
+  const ai=a.ai,P=a.pers;ai.think-=dt;ai.stepT=(ai.stepT||0)+dt;
+  if(ai.sleepT>0){ai.sleepT-=dt;if((ai.zzT=(ai.zzT||0)-dt)<=0){ai.zzT=3;floatText(a.x+10,a.y-70,'Zzz…','#cfe3ff')}if(ai.sleepT<=0){say(a,'Acordei! Quem tá aí?!')}}
+  if(ai.think<=0){ai.think=0.25+Math.random()*0.15;botThink(a)}
   let mx=0,my=0;const tg=ai.target;
   if(ai.unstickT>0){ai.unstickT-=dt;mx=ai.unx;my=ai.uny}
   else switch(ai.state){
+    case 'sleep':break;
     case 'tree':{let t=ai.tree;if(!t||t.down)t=ai.tree=nearestTree(a);if(!t){ai.state='roam';break}
       if(dist(a,t)>a.r+t.r+20){const an=angTo(a,t);mx=Math.cos(an);my=Math.sin(an)}else doAction(a);break}
     case 'fight':case 'hunt':{if(!tg||!tg.alive){ai.state='roam';ai.wp=null;break}
-      const d=dist(a,tg),an=angTo(a,tg);const want=ai.state==='fight'?270:170;
-      if(d>want+60){mx=Math.cos(an);my=Math.sin(an)}else if(d<want-80){mx=-Math.cos(an);my=-Math.sin(an)}
-      ai.strafeT-=dt;if(ai.strafeT<=0){ai.strafeT=rand(0.6,1.6);ai.strafe=Math.random()<0.5?-1:1}
-      if(ai.state==='fight'){mx+=Math.cos(an+Math.PI/2)*ai.strafe*0.8;my+=Math.sin(an+Math.PI/2)*ai.strafe*0.8}
+      const d=dist(a,tg),an=angTo(a,tg);const want=ai.state==='fight'?P.range:Math.min(P.range,tg.type==='urso'?300:200);
+      const hiding=curStep(a).g==='hide'&&ai.spot&&dist(a,ai.spot)<60;
+      if(!hiding){if(d>want+60){mx=Math.cos(an);my=Math.sin(an)}else if(d<want-80){mx=-Math.cos(an);my=-Math.sin(an)}
+        ai.strafeT-=dt;if(ai.strafeT<=0){ai.strafeT=rand(0.6,1.6);ai.strafe=Math.random()<0.5?-1:1}
+        if(ai.state==='fight'){mx+=Math.cos(an+Math.PI/2)*ai.strafe*0.8;my+=Math.sin(an+Math.PI/2)*ai.strafe*0.8}}
       a.face=an;
       const range=arrowLife(a)*arrowSpeed(a,false)*0.85;
-      if(d<range&&a.shootCd<=0&&arrowsOf(a)>0){a.face=aimLead(a,tg)+rand(-0.13,0.13);shoot(a)}
+      if(d<range&&a.shootCd<=0&&arrowsOf(a)>0){a.face=aimLead(a,tg)+rand(-P.acc,P.acc);shoot(a)}
+      else if(!arrowsOf(a)&&d<a.r+rOf(tg)+42)doAction(a);
       if(a.hp<7&&a.lastHitT>3.8)doDash(a);
-      if(!arrowsOf(a))ai.state='roam';
       break}
-    case 'melee':{if(!tg||!tg.alive){ai.state='roam';ai.wp=null;break}const an=angTo(a,tg);mx=Math.cos(an);my=Math.sin(an);a.face=an;if(dist(a,tg)<a.r+rOf(tg)+42)doAction(a);break}
-    case 'flee':{if(!tg||!tg.alive||dist(a,tg)>420){ai.state='roam';ai.wp=null;break}const an=angTo(tg,a)+0.4;mx=Math.cos(an);my=Math.sin(an);if(a.hp<10)doDash(a);break}
+    case 'melee':{if(!tg||!tg.alive){ai.state='roam';ai.wp=null;break}const an=angTo(a,tg);mx=Math.cos(an);my=Math.sin(an);a.face=an;if(dist(a,tg)<a.r+rOf(tg)+42)doAction(a);if(P.melee&&dist(a,tg)>140&&dist(a,tg)<400&&a.dashCd<=0)doDash(a);break}
+    case 'flee':{if(!tg||!tg.alive||dist(a,tg)>460){ai.state='roam';ai.wp=null;break}let an=angTo(tg,a)+0.4;const nx=a.x+Math.cos(an)*200,ny=a.y+Math.sin(an)*200;if(Math.hypot(nx,ny)>G.zone.r*0.9)an=Math.atan2(-a.y,-a.x)+0.8;mx=Math.cos(an);my=Math.sin(an);if(a.hp<10)doDash(a);break}
     case 'loot':{if(!tg||tg.taken){ai.state='roam';ai.wp=null;break}const an=angTo(a,tg);mx=Math.cos(an);my=Math.sin(an);break}
-    default:{ai.wpT-=dt;if(!ai.wp||dist(a,ai.wp)<40||ai.wpT<=0){let k=0;do{ai.wp=randInCircle(G.zone.r*0.6)}while(k++<20&&bearAlive()&&Math.hypot(ai.wp.x,ai.wp.y)<450);ai.wpT=8}const an=angTo(a,ai.wp);mx=Math.cos(an);my=Math.sin(an)}
+    case 'hide':{const t=tg;if(!t||t.down){ai.state='roam';break}const sx=t.x,sy=t.y-22;const d=Math.hypot(a.x-sx,a.y-sy);if(d>10){const an=Math.atan2(sy-a.y,sx-a.x);mx=Math.cos(an)*Math.min(1,d/40);my=Math.sin(an)*Math.min(1,d/40)}break}
+    case 'stalk':{if(!tg||!tg.alive){ai.state='roam';break}const d=dist(a,tg),an=angTo(a,tg);if(d>480){mx=Math.cos(an);my=Math.sin(an)}else if(d<400){mx=-Math.cos(an)*0.6;my=-Math.sin(an)*0.6}a.face=an;break}
+    case 'patrol':{ai.pa=(ai.pa===undefined?Math.atan2(a.y,a.x):ai.pa)+dt*0.12;const rr=G.zone.r*0.78,px=Math.cos(ai.pa)*rr,py=Math.sin(ai.pa)*rr,an=Math.atan2(py-a.y,px-a.x);mx=Math.cos(an);my=Math.sin(an);break}
+    default:{ai.wpT-=dt;if(!ai.wp||dist(a,ai.wp)<40||ai.wpT<=0){let k=0;do{ai.wp=randInCircle(G.zone.r*(P.fast?0.85:0.6))}while(k++<20&&bearAlive()&&Math.hypot(ai.wp.x,ai.wp.y)<450);ai.wpT=P.fast?12:8}const an=angTo(a,ai.wp);mx=Math.cos(an);my=Math.sin(an)}
   }
   const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}
-  if(ai.state!=='fight'&&ai.state!=='hunt'&&ai.state!=='melee'&&(mx||my))a.face=Math.atan2(my,mx);
-  if(a.eagleCd<=0&&ai.state==='roam'&&Math.random()<0.002)doEagle(a);
+  if(!['fight','hunt','melee','stalk'].includes(ai.state)&&(mx||my))a.face=Math.atan2(my,mx);
+  if(a.eagleCd<=0&&(ai.state==='roam'||ai.state==='stalk')&&Math.random()<0.003)doEagle(a);
+  if(P.fast&&ai.state==='roam'&&a.dashCd<=0&&Math.random()<0.01)doDash(a);
   updArcher(a,dt,mx,my);
 }
 
@@ -531,7 +631,7 @@ function hostRecv(conn,m){
 }
 function hostDrop(pid){
   if(!NET.conns.has(pid))return;const c=NET.conns.get(pid);NET.conns.delete(pid);
-  if(G&&NET.inMatch){const a=G.archers.find(x=>x.pid===pid&&x.ctrl==='remote');if(a){a.ctrl='bot';a.wasHuman=true;toast(c.name+' saiu (virou bot)','#ffd0a0')}}
+  if(G&&NET.inMatch){const a=G.archers.find(x=>x.pid===pid&&x.ctrl==='remote');if(a){a.ctrl='bot';a.wasHuman=true;a.pers={nome:a.name,plan:[{g:'kill'}],acc:0.12,fire:1.4,range:280,courage:0.25,sense:900,kill:'Voltei como bot!',die:'Até a próxima!'};a.ai.step=0;a.ai.ready=!!(a.arco&&arrowsOf(a)>=4);startStep(a);toast(c.name+' saiu (virou bot)','#ffd0a0')}}
   hostLobbyUpdate();updReady();
 }
 function hostRoom(i){
@@ -822,7 +922,7 @@ function drawArcher(a){
   else if(a.arco){ctx.rotate(a.face);const rr=15;ctx.strokeStyle='#2b1b12';ctx.lineWidth=a.arco===2?6:5;ctx.beginPath();ctx.arc(-6,0,rr,-1.05,1.05);ctx.stroke();ctx.strokeStyle=a.arco===2?'#6a3a18':'#c08a4a';ctx.lineWidth=a.arco===2?3.5:2.5;ctx.beginPath();ctx.arc(-6,0,rr,-1.05,1.05);ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-6+Math.cos(-1.05)*rr,Math.sin(-1.05)*rr);ctx.lineTo(-6+Math.cos(1.05)*rr,Math.sin(1.05)*rr);ctx.stroke()}
   else{ctx.scale(dir,1);ctx.fillStyle='#7a5230';ctx.fillRect(-3,0,4,14);ctx.fillStyle='#d8dde2';ctx.fillRect(-7,0,6,6)}
   ctx.restore();
-  if(!a.isPlayer){bar(a.x-16,a.y-58,32,4,a.hp/a.maxHp,a.hp>8?'#6fdc5a':'#ff5a4a');if(a.ctrl==='remote'||(NET.mode==='client'&&a.ctrl!=='bot'))txt(a.name,a.x,a.y-68,'rgba(255,255,255,.9)',10,'center')}
+  if(!a.isPlayer){bar(a.x-16,a.y-58,32,4,a.hp/a.maxHp,a.hp>8?'#6fdc5a':'#ff5a4a');txt(a.name,a.x,a.y-68,(a.ctrl==='bot'&&!a.wasHuman)?'rgba(255,240,200,.75)':'rgba(255,255,255,.95)',10,'center')}
 }
 function drawAnimal(m){
   const T=m.T,list=(m.hitFlash>0?SPR.flash:SPR)[m.type],img=list.length>1?list[Math.floor(G.t*10+m.id)%list.length]:list[0];
