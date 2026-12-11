@@ -143,7 +143,7 @@ const cv=$('c'),ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1,ZOOM=1;
 const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 const Z={top:0,w:0};
-function layoutZones(){Z.top=H-Math.min(H*0.42,320);Z.w=Math.min(W*0.46,300);const bx=W-Z.w/2-24,cb=$('cbar');cb.style.bottom=(H-Z.top+6)+'px';const cbTop=Z.top-6-56;$('tip').style.bottom=(H-cbTop+8)+'px';$('bDash').style.left=bx+'px';$('bDash').style.top=(cbTop-58)+'px';$('bEagle').style.left=bx+'px';$('bEagle').style.top=(cbTop-118)+'px';$('craft').style.maxHeight=Math.max(200,Z.top-48-100)+'px'}
+function layoutZones(){Z.top=H-Math.min(H*0.42,320);Z.w=Math.min(W*0.46,300);const bx=TOUCH?W-Z.w/2-24:W-76,cb=$('cbar');cb.style.bottom=(TOUCH?H-Z.top+6:10)+'px';const cbTop=TOUCH?Z.top-6-56:H-10-56;$('tip').style.bottom=(H-cbTop+8)+'px';$('bDash').style.left=bx+'px';$('bDash').style.top=(cbTop-58)+'px';$('bEagle').style.left=bx+'px';$('bEagle').style.top=(cbTop-118)+'px';$('craft').style.maxHeight=Math.max(200,Z.top-48-100)+'px'}
 function inZone(x,y){if(y<Z.top)return null;if(x<=Z.w)return'move';if(x>=W-Z.w)return'aim';return null}
 function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';ZOOM=Math.max(0.75,Math.min(1.2,Math.min(W,H)/520));layoutZones()}
 addEventListener('resize',resize);resize();
@@ -179,7 +179,7 @@ const ANIMALS={
 const TYPES=['coelho','ave','javali','urso'];
 const ANIMAL_COUNT={coelho:40,ave:28,javali:16};
 const ITEMS=['madeira','pena','couro','presa','flecha'];
-const ITEM_ICON={madeira:'🪵',pena:'🪶',couro:'🟫',presa:'🦷'};
+const ITEM_ICON={madeira:'🪵',pena:'✒️',couro:'🟫',presa:'🦷'};
 
 const RECIPES=[
   {id:'arco',key:'1',nome:'Arco simples',desc:'Permite atirar flechas',custo:{madeira:4},bloq:a=>a.arco?'Já tem':'',fazer:a=>{a.arco=1}},
@@ -918,7 +918,7 @@ function closeCraft(){craftOpen=false;$('craft').classList.add('hidden')}
 $('craftList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b&&!b.disabled&&G)playerCraft(b.dataset.id)});
 $('craftX').addEventListener('click',closeCraft);
 buildCraft();
-const RICON={arco:'🏹',flechas:'➶',flechasP:'🪶',aljava:'🎒',reforcado:'🏹',bandagem:'🩹'};
+const RICON={arco:'🏹',flechas:'➶',flechasP:'✒️',aljava:'🎒',reforcado:'🏹',bandagem:'🩹'};
 $('cbar').innerHTML=RECIPES.map(r=>`<button data-id="${r.id}" tabindex="-1" aria-label="${r.nome}">${RICON[r.id]}${r.id==='reforcado'?'<sup>+</sup>':''}${r.id==='flechasP'?'<sup>➶</sup>':''}</button>`).join('');
 let tipT=null,tipShown=false;
 function showTip(id){const r=RECIPES.find(x=>x.id===id);const p=G&&G.player;const cost=Object.entries(r.custo).map(([k,v])=>`<em>${v} ${ITEM_ICON[k]}</em>`).join(' ');const bl=p?r.bloq(p):'';
@@ -1042,7 +1042,7 @@ function drawJoy(s,color){if(!s)return;ctx.strokeStyle=color;ctx.lineWidth=3;ctx
 function drawHUD(){
   const p=G.player;const x=12;
 
-  const inv=[['🪵',p.inv.madeira],['🪶',p.inv.pena],['🟫',p.inv.couro],['🦷',p.inv.presa]].filter(v=>v[1]>0).map(v=>v[0]+v[1]).join(' ');
+  const inv=[['🪵',p.inv.madeira],['✒️',p.inv.pena],['🟫',p.inv.couro],['🦷',p.inv.presa]].filter(v=>v[1]>0).map(v=>v[0]+v[1]).join(' ');
   txt('❤'+Math.max(0,Math.ceil(p.hp))+'  '+(p.arco?'➶'+arrowsOf(p)+'  ':'')+inv,x,20,'#fff',13);
   {let yy=38;for(const [k,lb,c] of [['forca','Força','#ff9a6a'],['vel','Veloc.','#7ad0ff'],['hab','Habil.','#ffd84d']]){const st=p.stats[k],fr=st.lv>=MAXLV?1:st.xp/need(st.lv);
     txt(lb+' '+st.lv,x,yy,'rgba(255,255,255,.9)',11,'left',600);ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(x+62,yy-3,72,6);ctx.fillStyle=c;ctx.fillRect(x+62,yy-3,72*fr,6);yy+=14}}
