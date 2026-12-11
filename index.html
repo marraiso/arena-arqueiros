@@ -948,9 +948,9 @@ function nearTree(p){for(const t of treesNear(p.x,p.y)){if(!t.down&&dist(p,t)-t.
 const AIM_MAX=300;
 function onScreen(o){if(!G||!G.cam)return true;const sc=worldToScreen(o);return sc.x>8&&sc.x<W-8&&sc.y>8&&sc.y<(TOUCH?Z.top:H)-8}
 function autoTarget(p){const range=Math.min(AIM_MAX,arrowLife(p)*arrowSpeed(p,false)*0.85);let best=null,bd=range;
-  for(const o of G.archers){if(o===p||!o.alive||!onScreen(o))continue;const d=dist(p,o);if(d<bd){bd=d;best=o}}
+  for(const o of G.archers){if(o===p||!o.alive)continue;const d=dist(p,o);if(d<bd){bd=d;best=o}}
   if(best)return best;
-  for(const m of G.animals){if(m.alive===false||!onScreen(m))continue;const d=dist(p,m);if(d<bd){bd=d;best=m}}
+  for(const m of G.animals){if(m.alive===false)continue;const d=dist(p,m);if(d<bd){bd=d;best=m}}
   return best}
 function worldToScreen(o){return{x:(o.x-G.cam.x)*ZOOM+W/2,y:(o.y-G.cam.y)*ZOOM+viewCY()}}
 function playerControl(dt){
