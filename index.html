@@ -22,11 +22,17 @@ canvas{display:block;cursor:crosshair}
 <canvas id="c"></canvas>
 
 <style>
-#btns{position:fixed;left:50%;bottom:45%;transform:translateX(-50%);display:flex;flex-direction:row;align-items:center;gap:12px;z-index:5}
-#btns button{width:48px;height:48px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);background:rgba(10,20,10,.3);color:#fff;font:600 21px Rubik,sans-serif;position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;padding:0;cursor:pointer}
+#btns{position:fixed;inset:0;pointer-events:none;z-index:5}#btns button{pointer-events:auto;position:absolute}
+#btns button{width:48px;height:48px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);background:rgba(10,20,10,.3);color:#fff;font:600 21px Rubik,sans-serif;display:flex;align-items:center;justify-content:center;touch-action:none;padding:0;cursor:pointer}
 #btns button i{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:16px;border-radius:50%;background:rgba(0,0,0,.6)}
 #btns button.cd i{display:flex}
-#btns #bAcao{width:58px;height:58px;font-size:26px;background:rgba(120,70,30,.35)}
+#cbar{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:7px;z-index:5;padding:5px 7px;border-radius:14px;background:rgba(10,20,10,.35)}
+#cbar button{width:44px;height:44px;border-radius:11px;border:1.5px solid rgba(255,255,255,.25);background:rgba(20,14,8,.55);color:#fff;font:600 20px Rubik,sans-serif;position:relative;padding:0;touch-action:none;cursor:pointer;opacity:.45;-webkit-touch-callout:none}
+#cbar button.ok{opacity:1;border-color:#9be37a;box-shadow:0 0 8px rgba(155,227,122,.55)}
+#cbar button.done{opacity:.3}#cbar button.done::after{content:'✓';position:absolute;right:2px;bottom:0;font-size:12px;color:#9be37a}
+#cbar button sup{position:absolute;right:3px;top:1px;font-size:11px;font-weight:800;color:#ffd27a}
+#tip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:8;background:rgba(24,20,14,.95);border:2px solid #a8743f;border-radius:12px;padding:8px 12px;font-size:13px;max-width:280px;text-align:center;pointer-events:none}
+#tip b{display:block;font-size:15px}#tip small{display:block;color:#d8c8b0}#tip em{font-style:normal;color:#bff0a8}
 #craft{position:fixed;left:10px;top:48px;width:270px;overflow:auto;background:rgba(24,20,14,.92);border:2px solid #a8743f;border-radius:14px;z-index:6;padding:10px;font-size:14px}
 #craft .ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 #craft .ch button{background:none;border:0;color:#fff;font-size:22px;width:44px;height:36px;cursor:pointer}
@@ -38,9 +44,8 @@ canvas{display:block;cursor:crosshair}
 .rc button{min-width:76px;min-height:40px;border-radius:10px;border:0;background:#5fae3e;color:#fff;font:600 13px Rubik,sans-serif;cursor:pointer}
 .rc button:disabled{background:#4a4038;color:#bba;cursor:default}
 </style>
+<div id="cbar"></div><div id="tip" class="hidden"></div>
 <div id="btns">
-  <button id="bAcao" aria-label="Ação">🪓<i></i></button>
-  <button id="bCraft" aria-label="Criar e status">🔨<i></i></button>
   <button id="bDash" aria-label="Disparada">💨<i></i></button>
   <button id="bEagle" aria-label="Olho de águia">🦅<i></i></button>
 </div>
@@ -105,8 +110,9 @@ h3{margin:14px 0 4px;font-size:16px}
   <details class="small"><summary>Conheça os 20 bots</summary><ul id="botlist" style="padding-left:18px;line-height:1.45"></ul></details>
   <details class="small"><summary>Como jogar</summary>
     <ol>
-      <li>Corte árvores com o machado pra ganhar madeira.</li>
-      <li>Com a faca, crie um arco (4 🪵) e flechas em 🔨.</li>
+      <li>Encoste numa árvore e toque no botão da direita pra cortar e ganhar madeira.</li>
+      <li>Os ícones lá embaixo criam arco, flechas e upgrades. Segure um ícone por 1 segundo pra ver o que ele faz.</li>
+      <li>Toque na sua vida, no canto de cima, pra ver seus atributos.</li>
       <li>Coelho dá couro, ave dá pena, javali dá presa. O urso guarda o centro.</li>
       <li>Seja o último de pé.</li>
     </ol>
@@ -137,7 +143,7 @@ const cv=$('c'),ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1,ZOOM=1;
 const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 const Z={top:0,w:0};
-function layoutZones(){Z.top=H-Math.min(H*0.42,320);Z.w=Math.min(W*0.46,300);$('btns').style.bottom=(H-Z.top+12)+'px';$('craft').style.maxHeight=Math.max(200,Z.top-48-100)+'px'}
+function layoutZones(){Z.top=H-Math.min(H*0.42,320);Z.w=Math.min(W*0.46,300);const bx=W-Z.w/2-24;$('bDash').style.left=bx+'px';$('bDash').style.top=(Z.top-30)+'px';$('bEagle').style.left=bx+'px';$('bEagle').style.top=(Z.top-90)+'px';$('craft').style.maxHeight=Math.max(200,Z.top-48-100)+'px'}
 function inZone(x,y){if(y<Z.top)return null;if(x<=Z.w)return'move';if(x>=W-Z.w)return'aim';return null}
 function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';ZOOM=Math.max(0.75,Math.min(1.2,Math.min(W,H)/520));layoutZones()}
 addEventListener('resize',resize);resize();
@@ -264,8 +270,8 @@ function doDash(a){if(!a.alive||a.dashCd>0)return;let dx=a.mvx,dy=a.mvy;if(!dx&&
 function doEagle(a){if(!a.alive||a.eagleCd>0)return;a.eagleCd=18;a.eagleT=5;if(a===G.player)toast('🦅 Olho de águia: inimigos revelados','#bfe3ff')}
 function playerShoot(p){
   if(!p.alive||p.shootCd>0)return;
-  if(!p.arco){if(p.msgT<=0){toast('Você precisa de um arco: 4 🪵 em 🔨');p.msgT=2.5}return}
-  if(!arrowsOf(p)){if(p.msgT<=0){toast('Sem flechas! Crie mais em 🔨');p.msgT=2.5}return}
+  if(!p.arco){if(p.msgT<=0){toast('Você precisa de um arco: 4 🪵 no 🏹 lá embaixo');p.msgT=2.5}return}
+  if(!arrowsOf(p)){if(p.msgT<=0){toast('Sem flechas! Faça mais no ➶ lá embaixo');p.msgT=2.5}return}
   if(NET.mode==='client'){netSend({k:'f',f:+p.face.toFixed(3)});p.shootCd=p.arco===2?0.5:0.65;if(p.flechasP>0)p.flechasP--;else p.flechas--;return}
   shoot(p);
 }
@@ -847,22 +853,21 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true});
-cv.addEventListener('mousedown',e=>{if(e.button===0){mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;mouseDown=true}});
+cv.addEventListener('mousedown',e=>{if(e.button===0&&e.clientX<170&&e.clientY<44&&started&&G){toggleCraft();return}if(e.button===0){mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;mouseDown=true}});
 addEventListener('mouseup',()=>{mouseDown=false});
 cv.addEventListener('touchstart',e=>{e.preventDefault();usingTouch=true;
-  for(const t of e.changedTouches){const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};const z=inZone(t.clientX,t.clientY);if(z&&!sticks[z])sticks[z]=s}},{passive:false});
+  for(const t of e.changedTouches){if(t.clientX<170&&t.clientY<44&&started&&G){toggleCraft();continue}const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};const z=inZone(t.clientX,t.clientY);if(z&&!sticks[z])sticks[z]=s}},{passive:false});
 cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){for(const k of['move','aim']){const s=sticks[k];if(s&&s.id===t.identifier){s.x=t.clientX;s.y=t.clientY}}}},{passive:false});
 function touchEnd(e){for(const t of e.changedTouches){
   if(sticks.move&&sticks.move.id===t.identifier)sticks.move=null;
   if(sticks.aim&&sticks.aim.id===t.identifier){const s=sticks.aim;sticks.aim=null;if(!canAct())continue;const p=G.player;
     if(Math.hypot(s.x-s.ox,s.y-s.oy)>18){p.face=Math.atan2(s.y-s.oy,s.x-s.ox);playerShoot(p)}
     else if(nearTree(p)){if(!s.chopped)doAction(p)}
+    else if((!p.arco||!arrowsOf(p))&&actionTarget(p))doAction(p);
     else{const tg=autoTarget(p);if(tg&&p.arco&&arrowsOf(p))p.face=aimLead(p,tg);playerShoot(p)}}}}
 cv.addEventListener('touchend',touchEnd);cv.addEventListener('touchcancel',touchEnd);
 
-function btn(id,down,up){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(id==='bCraft'?(started&&G):canAct())down()});if(up)for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,up)}
-btn('bAcao',()=>{holdAcao=true;doAction(G.player)},()=>{holdAcao=false});
-btn('bCraft',()=>toggleCraft());
+function btn(id,down,up){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(canAct())down()});if(up)for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,up)}
 btn('bDash',()=>doDash(G.player));
 btn('bEagle',()=>doEagle(G.player));
 
@@ -907,6 +912,19 @@ function closeCraft(){craftOpen=false;$('craft').classList.add('hidden')}
 $('craftList').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b&&!b.disabled&&G)playerCraft(b.dataset.id)});
 $('craftX').addEventListener('click',closeCraft);
 buildCraft();
+const RICON={arco:'🏹',flechas:'➶',flechasP:'🪶',aljava:'🎒',reforcado:'🏹',bandagem:'🩹'};
+$('cbar').innerHTML=RECIPES.map(r=>`<button data-id="${r.id}" aria-label="${r.nome}">${RICON[r.id]}${r.id==='reforcado'?'<sup>+</sup>':''}${r.id==='flechasP'?'<sup>➶</sup>':''}</button>`).join('');
+let tipT=null,tipShown=false;
+function showTip(id){const r=RECIPES.find(x=>x.id===id);const p=G&&G.player;const cost=Object.entries(r.custo).map(([k,v])=>`<em>${v} ${ITEM_ICON[k]}</em>`).join(' ');const bl=p?r.bloq(p):'';
+  $('tip').innerHTML=`<b>${r.nome}</b><small>${r.desc}</small>Custa ${cost}${bl?`<small>(${bl})</small>`:''}`;$('tip').classList.remove('hidden');tipShown=true}
+function hideTip(){clearTimeout(tipT);tipT=null;$('tip').classList.add('hidden')}
+for(const b of $('cbar').querySelectorAll('button')){
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();tipShown=false;clearTimeout(tipT);tipT=setTimeout(()=>showTip(b.dataset.id),1000);try{b.setPointerCapture(e.pointerId)}catch(_){}});
+  b.addEventListener('pointerup',e=>{e.preventDefault();const was=tipShown;hideTip();if(!was&&canAct())playerCraft(b.dataset.id);updCbar()});
+  b.addEventListener('pointercancel',hideTip);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+}
+function updCbar(){if(!G||!G.player)return;const p=G.player;for(const b of $('cbar').querySelectorAll('button')){const r=RECIPES.find(x=>x.id===b.dataset.id);const bl=r.bloq(p);const done=bl==='Já tem';b.classList.toggle('done',done);b.classList.toggle('ok',!bl&&canPay(p,r.custo)&&p.alive)}}
 
 /* ---------- desenho ---------- */
 function circ(x,y,r){ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()}
@@ -933,23 +951,30 @@ const SPR={archer:COLORS.map(([c1,c2])=>{const n=ARCHER_LEGS.map(l=>mkSprite(ARC
   coelho:[mkSprite(SPR_RAB)],ave:SPR_BIRD.map(r=>mkSprite(r)),javali:[mkSprite(SPR_BOAR)],urso:[mkSprite(SPR_BEAR)],tree:mkSprite(SPR_TREE),stump:mkSprite(SPR_STUMP)};
 SPR.flash={};for(const k of TYPES)SPR.flash[k]=SPR[k].map(mkFlash);
 
+function drawHpRing(a,front){
+  const f=Math.max(0,Math.min(1,a.hp/a.maxHp)),col=f>0.5?'#5fe05a':f>0.25?'#f2c94c':'#ff4a3d',cy=a.y-38,rx=a.isPlayer?25:23,ry=a.isPlayer?7:6,lw=a.isPlayer?3.5:3,PI=Math.PI;
+  const seg=(a0,a1)=>{if(a1<=a0)return;ctx.beginPath();ctx.ellipse(a.x,cy,rx,ry,0,a0,a1);ctx.stroke()};
+  const parts=front?[[0,PI]]:[[PI,2*PI]];
+  ctx.lineCap='round';
+  ctx.lineWidth=lw+2.5;ctx.strokeStyle='rgba(0,0,0,.55)';for(const [s0,s1] of parts)seg(s0,s1);
+  if(f>0){ctx.lineWidth=lw;ctx.strokeStyle=col;const e=PI/2+f*2*PI;
+    for(const [s0,s1] of parts){seg(Math.max(s0,PI/2),Math.min(s1,e));if(e>2*PI)seg(Math.max(s0,0),Math.min(s1,e-2*PI))}}
+  ctx.lineCap='butt';
+}
 function drawArcher(a){
   const fr=SPR.archer[a.ci],moving=Math.hypot(a.vx||0,a.vy||0)>25,k=moving?1+(Math.floor((G.t+a.slot*0.13)*8)%2):0;
   const dir=Math.cos(a.face)<0?-1:1,img=(a.hitFlash>0?fr.f:fr.n)[k];
   ctx.fillStyle='rgba(0,0,0,.25)';ell(a.x,a.y+9,14,5);
-  {const f=Math.max(0,Math.min(1,a.hp/a.maxHp)),col=f>0.5?'#5fe05a':f>0.25?'#f2c94c':'#ff4a3d',rx=a.isPlayer?20:18,ry=a.isPlayer?8.5:7.5,lw=a.isPlayer?4:3;
-    ctx.lineCap='round';ctx.lineWidth=lw+2.5;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.beginPath();ctx.ellipse(a.x,a.y+9,rx,ry,0,0,TAU);ctx.stroke();
-    if(f>0){ctx.lineWidth=lw;ctx.strokeStyle=col;ctx.beginPath();ctx.ellipse(a.x,a.y+9,rx,ry,0,Math.PI/2,Math.PI/2+f*TAU);ctx.stroke()}
-    if(a.isPlayer){ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.6)';ctx.beginPath();ctx.ellipse(a.x,a.y+9,rx+3.5,ry+3.5,0,0,TAU);ctx.stroke()}
-    ctx.lineCap='butt'}
+  drawHpRing(a,0);
   ctx.save();ctx.translate(Math.round(a.x),Math.round(a.y));ctx.scale(dir,1);ctx.drawImage(img,-21,-50,42,60);ctx.restore();
+  drawHpRing(a,1);
   const hx=a.x+dir*13,hy=a.y-12;
   ctx.save();ctx.translate(hx,hy);
   if(a.swingT>0){const p=1-a.swingT/SWING;ctx.scale(dir,1);ctx.rotate(-1.6+p*2.6);ctx.fillStyle='#7a5230';ctx.fillRect(-2,-3,20,5);ctx.fillStyle='#2b1b12';ctx.fillRect(14,-9,9,3);ctx.fillStyle='#d8dde2';ctx.fillRect(14,-8,8,13);ctx.fillStyle='#2b1b12';ctx.fillRect(22,-8,2,13)}
   else if(a.arco){ctx.rotate(a.face);const rr=15;ctx.strokeStyle='#2b1b12';ctx.lineWidth=a.arco===2?6:5;ctx.beginPath();ctx.arc(-6,0,rr,-1.05,1.05);ctx.stroke();ctx.strokeStyle=a.arco===2?'#6a3a18':'#c08a4a';ctx.lineWidth=a.arco===2?3.5:2.5;ctx.beginPath();ctx.arc(-6,0,rr,-1.05,1.05);ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-6+Math.cos(-1.05)*rr,Math.sin(-1.05)*rr);ctx.lineTo(-6+Math.cos(1.05)*rr,Math.sin(1.05)*rr);ctx.stroke()}
   else{ctx.scale(dir,1);ctx.fillStyle='#7a5230';ctx.fillRect(-3,0,4,14);ctx.fillStyle='#d8dde2';ctx.fillRect(-7,0,6,6)}
   ctx.restore();
-  if(!a.isPlayer){txt(a.name,a.x,a.y-60,(a.ctrl==='bot'&&!a.wasHuman)?'rgba(255,240,200,.75)':'rgba(255,255,255,.95)',10,'center')}
+  if(!a.isPlayer){txt(a.name,a.x,a.y-56,(a.ctrl==='bot'&&!a.wasHuman)?'rgba(255,240,200,.75)':'rgba(255,255,255,.95)',10,'center')}
 }
 function drawAnimal(m){
   const T=m.T,list=(m.hitFlash>0?SPR.flash:SPR)[m.type],img=list.length>1?list[Math.floor(G.t*10+m.id)%list.length]:list[0];
@@ -1021,9 +1046,9 @@ function drawHUD(){
   for(const a of G.archers){if(!a.alive||(!a.isPlayer&&p.eagleT<=0))continue;ctx.fillStyle=a.isPlayer?'#fff':a.color;circ(mcx+a.x*sc,mcy+a.y*sc,a.isPlayer?3.5:3)}
   if(p.eagleT>0&&p.alive){for(const a of G.archers){if(a===p||!a.alive)continue;const s=worldToScreen(a);if(s.x>0&&s.x<W&&s.y>0&&s.y<H)continue;const cy0=viewCY(),an=Math.atan2(s.y-cy0,s.x-W/2);const ex=W/2+Math.cos(an)*(Math.min(W,H)/2-40),ey=cy0+Math.sin(an)*(Math.min(W,H)/2-40);ctx.save();ctx.translate(ex,ey);ctx.rotate(an);ctx.fillStyle=a.color;ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-9);ctx.lineTo(-8,9);ctx.fill();ctx.restore()}}
   let ty=H*0.16;for(const t of G.toasts.slice(-2)){ctx.globalAlpha=Math.min(1,t.t*2);txt(t.msg,W/2,ty,t.color,14,'center',700);ctx.globalAlpha=1;ty+=20}
-  if(p.alive){let h='';if(!p.arco&&p.inv.madeira<4)h='Corte uma árvore com 🪓';else if(!p.arco)h='Faça um arco em 🔨';else if(!arrowsOf(p))h=p.inv.madeira?'Faça flechas em 🔨':'Corte árvores pra fazer flechas';
-    if(h){ctx.globalAlpha=0.8;txt(h,W/2,TOUCH?Z.top-86:H-28,'#fff8d0',13,'center',600);ctx.globalAlpha=1}}
-  if(!p.alive&&G.spectate&&G.spectate.alive)txt('Assistindo: '+G.spectate.name,W/2,TOUCH?Z.top-86:H-28,'rgba(255,255,255,.8)',13,'center');
+  if(p.alive){let h='';if(!p.arco&&p.inv.madeira<4)h='Encoste numa árvore e toque no botão da direita pra cortar';else if(!p.arco)h='Toque no 🏹 lá embaixo pra fazer o arco';else if(!arrowsOf(p))h=p.inv.madeira?'Toque no ➶ lá embaixo pra fazer flechas':'Corte árvores pra fazer flechas';
+    if(h){ctx.globalAlpha=0.8;txt(h,W/2,H*0.16+48,'#fff8d0',13,'center',600);ctx.globalAlpha=1}}
+  if(!p.alive&&G.spectate&&G.spectate.alive)txt('Assistindo: '+G.spectate.name,W/2,H*0.16+48,'rgba(255,255,255,.8)',13,'center');
   if(TOUCH){drawZone(0,'move');drawZone(W-Z.w,'aim')}
   drawJoy(sticks.move,'rgba(255,255,255,.45)');drawJoy(sticks.aim,'rgba(255,140,110,.55)');
   setCd($('bDash'),p.dashCd);setCd($('bEagle'),p.eagleCd);
@@ -1033,7 +1058,7 @@ function setCd(el,cd){const v=cd>0?String(Math.ceil(cd)):'';if(el._v!==v){el._v=
 let last=performance.now(),craftT=0;
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
   try{
-    if(started&&G&&G.player){if(NET.mode==='client')clientUpdate(dt);else update(dt);craftT-=dt;if(craftT<=0){craftT=0.2;updCraft()}}
+    if(started&&G&&G.player){if(NET.mode==='client')clientUpdate(dt);else update(dt);craftT-=dt;if(craftT<=0){craftT=0.2;updCraft();updCbar()}}
     render();
   }catch(e){console.error(e)}
   requestAnimationFrame(frame)}
