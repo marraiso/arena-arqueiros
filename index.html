@@ -46,8 +46,8 @@ canvas{display:block;cursor:crosshair}
 </style>
 <div id="cbar"></div><div id="tip" class="hidden"></div>
 <div id="btns">
-  <button id="bDash" aria-label="Disparada">💨<i></i></button>
-  <button id="bEagle" aria-label="Olho de águia">🦅<i></i></button>
+  <button id="bDash" tabindex="-1" aria-label="Disparada">💨<i></i></button>
+  <button id="bEagle" tabindex="-1" aria-label="Olho de águia">🦅<i></i></button>
 </div>
 <div id="craft" class="hidden">
   <div class="ch"><b>🔨 Criar e status</b><button id="craftX" aria-label="Fechar">✕</button></div>
@@ -117,7 +117,7 @@ h3{margin:14px 0 4px;font-size:16px}
       <li>Seja o último de pé.</li>
     </ol>
     <p>Cada sala online aceita até 8 jogadores, e várias salas podem estar abertas ao mesmo tempo. O ranking de cada sala fica guardado no aparelho de quem criou a sala.</p>
-    <p>Celular: área de baixo à esquerda anda; à direita, arraste pra mirar e solte pra atirar. Um toque rápido atira no alvo mais perto ou corta a árvore em que você está encostado.<br>PC: WASD anda · mouse mira · clique atira · E ação · C criar · Q disparada · F águia.</p>
+    <p>Celular: área de baixo à esquerda anda; à direita, arraste pra mirar e solte pra atirar. Um toque rápido atira no alvo mais perto ou corta a árvore em que você está encostado.<br>PC: WASD anda · mouse mira · botão esquerdo atira (segure pra atirar sem parar) · botão direito, E ou espaço cortam · teclas 1 a 6 criam itens · C abre os atributos · Q disparada · F águia.</p>
   </details>
 </div></div>
 
@@ -793,7 +793,7 @@ function showLobby(isHost){
   else{$('codeTxt').textContent='';$('roomInfo').textContent='Conectado! Aguardando o anfitrião começar…';$('lrank').innerHTML=''}
 }
 function getName(){let n=$('nick').value.trim().slice(0,12);if(!n)n='Jogador'+Math.floor(Math.random()*90+10);NET.name=n;try{localStorage.setItem('arena_nick',n)}catch(e){}return n}
-function beginPlay(){$('start').classList.add('hidden');$('end').classList.add('hidden');hideDead();closeCraft();started=true}
+function beginPlay(){try{document.activeElement&&document.activeElement.blur&&document.activeElement.blur()}catch(e){}$('start').classList.add('hidden');$('end').classList.add('hidden');hideDead();closeCraft();started=true}
 /* lista de salas */
 let scan=null;
 function stopScan(){if(scan){try{scan.peer.destroy()}catch(e){}scan=null}}
@@ -844,6 +844,7 @@ const canAct=()=>started&&G&&!G.over&&G.player&&G.player.alive;
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
   const k=e.key.toLowerCase();keys[k]=true;
+  if(k===' '&&started)e.preventDefault();
   if(!canAct())return;const p=G.player;
   if(k==='e'||k===' '){e.preventDefault();doAction(p)}
   else if(k==='q'||k==='shift')doDash(p);
@@ -851,10 +852,11 @@ addEventListener('keydown',e=>{
   else if(k==='c'||k==='tab'){e.preventDefault();toggleCraft()}
   else{const r=RECIPES.find(x=>x.key===k);if(r)playerCraft(r.id)}
 });
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true});
-cv.addEventListener('mousedown',e=>{if(e.button===0&&e.clientX<170&&e.clientY<44&&started&&G){toggleCraft();return}if(e.button===0){mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;mouseDown=true}});
-addEventListener('mouseup',()=>{mouseDown=false});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key===' '&&started&&!(e.target&&e.target.tagName==='INPUT'))e.preventDefault()});
+cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;usingTouch=false});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('mousedown',e=>{if(e.button===0&&e.clientX<170&&e.clientY<44&&started&&G){toggleCraft();return}usingTouch=false;mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;if(e.button===0){mouseDown=true;if(canAct())playerShoot(G.player)}else if(e.button===2){holdAcao=true;if(canAct())doAction(G.player)}});
+addEventListener('mouseup',e=>{if(e.button===2)holdAcao=false;else mouseDown=false});
 cv.addEventListener('touchstart',e=>{e.preventDefault();usingTouch=true;
   for(const t of e.changedTouches){if(t.clientX<170&&t.clientY<44&&started&&G){toggleCraft();continue}const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};const z=inZone(t.clientX,t.clientY);if(z&&!sticks[z])sticks[z]=s}},{passive:false});
 cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){for(const k of['move','aim']){const s=sticks[k];if(s&&s.id===t.identifier){s.x=t.clientX;s.y=t.clientY}}}},{passive:false});
@@ -913,14 +915,14 @@ $('craftList').addEventListener('click',e=>{const b=e.target.closest('button[dat
 $('craftX').addEventListener('click',closeCraft);
 buildCraft();
 const RICON={arco:'🏹',flechas:'➶',flechasP:'🪶',aljava:'🎒',reforcado:'🏹',bandagem:'🩹'};
-$('cbar').innerHTML=RECIPES.map(r=>`<button data-id="${r.id}" aria-label="${r.nome}">${RICON[r.id]}${r.id==='reforcado'?'<sup>+</sup>':''}${r.id==='flechasP'?'<sup>➶</sup>':''}</button>`).join('');
+$('cbar').innerHTML=RECIPES.map(r=>`<button data-id="${r.id}" tabindex="-1" aria-label="${r.nome}">${RICON[r.id]}${r.id==='reforcado'?'<sup>+</sup>':''}${r.id==='flechasP'?'<sup>➶</sup>':''}</button>`).join('');
 let tipT=null,tipShown=false;
 function showTip(id){const r=RECIPES.find(x=>x.id===id);const p=G&&G.player;const cost=Object.entries(r.custo).map(([k,v])=>`<em>${v} ${ITEM_ICON[k]}</em>`).join(' ');const bl=p?r.bloq(p):'';
   $('tip').innerHTML=`<b>${r.nome}</b><small>${r.desc}</small>Custa ${cost}${bl?`<small>(${bl})</small>`:''}`;$('tip').classList.remove('hidden');tipShown=true}
 function hideTip(){clearTimeout(tipT);tipT=null;$('tip').classList.add('hidden')}
 for(const b of $('cbar').querySelectorAll('button')){
   b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();tipShown=false;clearTimeout(tipT);tipT=setTimeout(()=>showTip(b.dataset.id),1000);try{b.setPointerCapture(e.pointerId)}catch(_){}});
-  b.addEventListener('pointerup',e=>{e.preventDefault();const was=tipShown;hideTip();if(!was&&canAct())playerCraft(b.dataset.id);updCbar()});
+  b.addEventListener('pointerup',e=>{e.preventDefault();try{b.blur()}catch(_){}const was=tipShown;hideTip();if(!was&&canAct())playerCraft(b.dataset.id);updCbar()});
   b.addEventListener('pointercancel',hideTip);
   b.addEventListener('contextmenu',e=>e.preventDefault());
 }
