@@ -854,7 +854,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key===' '&&started&&!(e.target&&e.target.tagName==='INPUT'))e.preventDefault()});
 cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;usingTouch=false});
-cv.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('contextmenu',e=>{if(!(e.target&&e.target.tagName==='INPUT'))e.preventDefault()},{capture:true});
 cv.addEventListener('mousedown',e=>{if(e.button===0&&e.clientX<170&&e.clientY<44&&started&&G){toggleCraft();return}usingTouch=false;mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;if(e.button===0){mouseDown=true;if(canAct())playerShoot(G.player)}else if(e.button===2){holdAcao=true;if(canAct())doAction(G.player)}});
 addEventListener('mouseup',e=>{if(e.button===2)holdAcao=false;else mouseDown=false});
 cv.addEventListener('touchstart',e=>{e.preventDefault();usingTouch=true;
@@ -1048,7 +1048,8 @@ function drawHUD(){
   for(const a of G.archers){if(!a.alive||(!a.isPlayer&&p.eagleT<=0))continue;ctx.fillStyle=a.isPlayer?'#fff':a.color;circ(mcx+a.x*sc,mcy+a.y*sc,a.isPlayer?3.5:3)}
   if(p.eagleT>0&&p.alive){for(const a of G.archers){if(a===p||!a.alive)continue;const s=worldToScreen(a);if(s.x>0&&s.x<W&&s.y>0&&s.y<H)continue;const cy0=viewCY(),an=Math.atan2(s.y-cy0,s.x-W/2);const ex=W/2+Math.cos(an)*(Math.min(W,H)/2-40),ey=cy0+Math.sin(an)*(Math.min(W,H)/2-40);ctx.save();ctx.translate(ex,ey);ctx.rotate(an);ctx.fillStyle=a.color;ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-9);ctx.lineTo(-8,9);ctx.fill();ctx.restore()}}
   let ty=H*0.16;for(const t of G.toasts.slice(-2)){ctx.globalAlpha=Math.min(1,t.t*2);txt(t.msg,W/2,ty,t.color,14,'center',700);ctx.globalAlpha=1;ty+=20}
-  if(p.alive){let h='';if(!p.arco&&p.inv.madeira<4)h='Encoste numa árvore e toque no botão da direita pra cortar';else if(!p.arco)h='Toque no 🏹 lá embaixo pra fazer o arco';else if(!arrowsOf(p))h=p.inv.madeira?'Toque no ➶ lá embaixo pra fazer flechas':'Corte árvores pra fazer flechas';
+  if(p.alive){let h='';const pc=!usingTouch&&mouse.active;
+    if(!p.arco&&p.inv.madeira<4)h=pc?'Encoste numa árvore e clique com o botão direito (ou E) pra cortar':'Encoste numa árvore e toque no botão da direita pra cortar';else if(!p.arco)h=pc?'Clique no 🏹 lá embaixo (ou aperte 1) pra fazer o arco':'Toque no 🏹 lá embaixo pra fazer o arco';else if(!arrowsOf(p))h=p.inv.madeira?(pc?'Clique no ➶ lá embaixo (ou aperte 2) pra fazer flechas':'Toque no ➶ lá embaixo pra fazer flechas'):'Corte árvores pra fazer flechas';
     if(h){ctx.globalAlpha=0.8;txt(h,W/2,H*0.16+48,'#fff8d0',13,'center',600);ctx.globalAlpha=1}}
   if(!p.alive&&G.spectate&&G.spectate.alive)txt('Assistindo: '+G.spectate.name,W/2,H*0.16+48,'rgba(255,255,255,.8)',13,'center');
   if(TOUCH){drawZone(0,'move');drawZone(W-Z.w,'aim')}
