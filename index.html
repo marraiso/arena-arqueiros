@@ -67,6 +67,8 @@ body.art .card{padding:6px 10px}body.art #craft{padding:2px 4px}body.art #tip{pa
 #skinGrid button{margin:0;min-height:0;padding:6px 2px 4px;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.15);border-radius:10px;color:#fff;font:600 11px Rubik,sans-serif;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
 #skinGrid button.sel{border-color:#ffd27a;background:rgba(255,210,122,.18)}
 #animGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:8px 0}#animGrid div{background:rgba(0,0,0,.28);border-radius:10px;padding:4px;text-align:center;font-size:11px;line-height:1.25}#animGrid b{display:block;color:#ffd27a;font-size:13px}#animGrid canvas{width:96px;height:96px;image-rendering:pixelated;background:#3f7a3a;border-radius:6px}
+body.specm #cbar,body.specm #btns{display:none}
+.spec{position:fixed;top:45%;z-index:7;width:52px;height:64px;border:0;border-radius:12px;background:rgba(20,15,10,.7);color:#ffd27a;font:800 26px Rubik,sans-serif;cursor:pointer;touch-action:none}#specL{left:8px}#specR{right:8px}
 #skinGrid canvas{width:64px;height:64px;image-rendering:pixelated}
 #cbar button img,#btns button img{width:32px;height:32px;image-rendering:pixelated;pointer-events:none}
 .card h1{margin:0 0 6px;font-size:30px;line-height:1.05;font-weight:800}
@@ -146,6 +148,7 @@ h3{margin:14px 0 4px;font-size:16px}
   <div id="animGrid"></div>
   <button id="animClose">Fechar</button>
 </div></div>
+<button id="specL" class="spec hidden" aria-label="Jogador anterior">◀</button><button id="specR" class="spec hidden" aria-label="Próximo jogador">▶</button>
 <div id="deadBar" class="hidden"><span id="deadTxt"></span><button id="deadMenu">Sair</button></div>
 <div id="end" class="ov hidden"><div class="card">
   <h1 id="endTitle"></h1>
@@ -1158,7 +1161,7 @@ function drawHUD(){
     if(!p.arco&&p.inv.madeira<4)h=pc?'Encoste numa árvore e clique com o botão direito (ou E) pra cortar':'Encoste numa árvore e toque no botão da direita pra cortar';else if(!p.arco)h=pc?'Clique no 🏹 lá embaixo (ou aperte 1) pra fazer o arco':'Toque no 🏹 lá embaixo pra fazer o arco';else if(!arrowsOf(p))h=p.inv.madeira?(pc?'Clique no ➶ lá embaixo (ou aperte 2) pra fazer flechas':'Toque no ➶ lá embaixo pra fazer flechas'):'Corte árvores pra fazer flechas';
     if(h){ctx.globalAlpha=0.8;txt(h,W/2,H*0.16+48,'#fff8d0',13,'center',600);ctx.globalAlpha=1}}
   if(!p.alive&&G.spectate&&G.spectate.alive)txt('Assistindo: '+G.spectate.name,W/2,H*0.16+48,'rgba(255,255,255,.8)',13,'center');
-  if(TOUCH){drawZone(0,'move');drawZone(W-Z.w,'aim')}
+  if(TOUCH&&p.alive){drawZone(0,'move');drawZone(W-Z.w,'aim')}
   drawJoy(sticks.move,'rgba(255,255,255,.45)');drawJoy(sticks.aim,'rgba(255,140,110,.55)');
   setCd($('bDash'),p.dashCd);setCd($('bEagle'),p.eagleCd);
 }
@@ -1168,7 +1171,7 @@ let last=performance.now(),craftT=0;
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
   try{
     if(started&&G&&G.player){if(NET.mode==='client')clientUpdate(dt);else update(dt);craftT-=dt;if(craftT<=0){craftT=0.2;updCraft();updCbar()}}
-    render();drawSkinPreviews(now/1000);drawAnims(now/1000);
+    render();drawSkinPreviews(now/1000);drawAnims(now/1000);updSpec();
   }catch(e){console.error(e)}
   requestAnimationFrame(frame)}
 /* ---------- escolha de skin ---------- */
@@ -1188,6 +1191,12 @@ function artUI(){
   if(d){$('bDash').firstChild.replaceWith(Object.assign(document.createElement('img'),{src:d,alt:''}))}
   if(e){$('bEagle').firstChild.replaceWith(Object.assign(document.createElement('img'),{src:e,alt:''}))}
 }
+/* ---------- espectador ---------- */
+const specOn=()=>!!(G&&G.player&&started&&!G.player.alive&&!G.winner);
+function updSpec(){const on=specOn();if(on!==updSpec.on){updSpec.on=on;document.body.classList.toggle('specm',on);$('specL').classList.toggle('hidden',!on);$('specR').classList.toggle('hidden',!on)}}
+function specCycle(d){if(!specOn())return;const al=G.archers.filter(a=>a.alive);if(!al.length)return;let i=al.indexOf(G.spectate);i=(i<0?0:i+d+al.length)%al.length;G.spectate=al[i]}
+for(const [id,d] of [['specL',-1],['specR',1]])$(id).addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();specCycle(d)});
+addEventListener('keydown',e=>{if(!specOn())return;const k=e.key.toLowerCase();if(k==='arrowleft'||k==='a'){specCycle(-1);e.preventDefault()}else if(k==='arrowright'||k==='d'){specCycle(1);e.preventDefault()}});
 /* ---------- visualizador de animações ---------- */
 let ANIMS=[];
 function buildAnims(){
