@@ -1264,7 +1264,7 @@ function drawArcher(a){
   else{row=dr;col=moving?Math.floor((G.t+a.slot*0.13)*8)%4:0}
   const top=a.y+10-foot*SKSC,left=a.x-24*SKSC;
   ctx.fillStyle='rgba(0,0,0,.28)';ell(a.x,a.y+9,15,5.5);
-  ctx.strokeStyle=a.color;ctx.globalAlpha=0.55;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(a.x,a.y+9,17,6.5,0,0,TAU);ctx.stroke();ctx.globalAlpha=1;
+  ctx.globalAlpha=0.55;ctx.strokeStyle='#000';ctx.lineWidth=5.5;ctx.beginPath();ctx.ellipse(a.x,a.y+9,19,7.5,0,0,TAU);ctx.stroke();ctx.globalAlpha=0.95;ctx.strokeStyle=a.color;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(a.x,a.y+9,19,7.5,0,0,TAU);ctx.stroke();ctx.globalAlpha=1;
   a.ringY=top+(head+9)*SKSC;
   drawHpRing(a,0);
   blit(img,col*48,row*48,48,48,Math.round(left),Math.round(top),48*SKSC,48*SKSC,d===3,a.hitFlash>0);
