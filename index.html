@@ -494,7 +494,7 @@ function botThink(a){
   if(a.arco){let k=0;while(k++<12&&arrowsOf(a)<(ai.ready?a.aljava:12)&&a.inv.madeira>=(saving&&arrowsOf(a)>=8?4:1)){if(!(a.inv.pena>=1&&craft(a,'flechasP')))craft(a,'flechas')}}
   if(!ai.ready&&a.arco&&arrowsOf(a)>=12){ai.ready=true;startStep(a)}
   /* travado em árvore */
-  if(Math.hypot(a.x-ai.lastX,a.y-ai.lastY)<6&&!['fight','hunt','hide','sleep'].includes(ai.state)&&!(ai.state==='tree'&&ai.tree&&dist(a,ai.tree)<a.r+ai.tree.r+24)){ai.unstickT=0.7;const an=Math.random()*TAU;ai.unx=Math.cos(an);ai.uny=Math.sin(an)}
+  if(ai.intent&&Math.hypot(a.x-ai.lastX,a.y-ai.lastY)<6&&['roam','tree','loot','melee','flee'].includes(ai.state)&&!(ai.state==='tree'&&ai.tree&&dist(a,ai.tree)<a.r+ai.tree.r+24)){ai.unstickT=0.6;const b0=Math.atan2(ai.lmy||0,ai.lmx||1)+(ai.side=ai.side||1)*Math.PI/2;ai.unx=Math.cos(b0);ai.uny=Math.sin(b0)}
   ai.lastX=a.x;ai.lastY=a.y;
   const has=a.arco&&arrowsOf(a)>0,prev=ai.state;
   const set=(s,t)=>{ai.state=s;ai.target=t||null};
@@ -524,12 +524,15 @@ function botThink(a){
   let g=(ai.random||st).g;
   if(late&&(g==='roam'||g==='patrol'||g==='hide'||g==='animals'||g==='hunt'||g==='loot'||g==='wood'||(g==='upgrade'&&ai.stepT>40)))g='kill';
   if(late&&!ai.lateSaid){ai.lateSaid=true;say(a,'Agora é pra valer!')}
-  const opp=r=>{const e=nearestEnemy(a,r);if(e){set(P.melee&&dist(a,e)<260?'melee':'fight',e);return true}return false};
+  const keep=e=>{const c=ai.target;if(e&&c&&c!==e&&c.alive&&!c.T&&dist(a,c)<dist(a,e)*1.35)return c;return e};
+  const opp=r=>{const e=keep(nearestEnemy(a,r));if(e){set(P.melee&&dist(a,e)<260?'melee':'fight',e);return true}return false};
   switch(g){
     case 'kill':{
       let e=null;
       if(st.lead){let best=-1;for(const o of G.archers){if(o===a||!o.alive)continue;if(o.kills>best){best=o.kills;e=o}}if(best<=0)e=nearestEnemy(a,P.sense)}
       else e=nearestEnemy(a,P.sense)||nearestEnemy(a,1e9);
+      e=keep(e);
+      if(e&&dist(a,e)>650&&arrowsOf(a)>=3){const m=nearestAnimal(a,420);if(m){set('hunt',m);return}}
       if(e){set(P.melee&&dist(a,e)<300?'melee':'fight',e);return}
       if(arrowsOf(a)<8&&a.inv.madeira<1){set('tree');return}
       if(ai.state!=='roam'){set('roam');ai.wp=null}return}
@@ -557,7 +560,7 @@ function botThink(a){
       if(!t){set('roam');return}
       const weak=t.hp<t.maxHp*0.5||t.lastHitT>0||dist(a,t)<240;
       set(weak?'fight':'stalk',t);return}
-    case 'roam':{if(opp(P.sense))return;if(ai.state!=='roam'){set('roam');ai.wp=null}return}
+    case 'roam':{if(opp(P.sense))return;if(arrowsOf(a)>=4){const m=nearestAnimal(a,420);if(m){set('hunt',m);return}}if(ai.state!=='roam'){set('roam');ai.wp=null}return}
     case 'patrol':{if(opp(P.sense))return;set('patrol');return}
     case 'loot':{
       let loot=null,ld=1200*1200;for(const d of G.drops){const q=d2(a.x,a.y,d.x,d.y);if(q<ld){ld=q;loot=d}}
@@ -574,14 +577,14 @@ function botControl(a,dt){
   if(ai.unstickT>0){ai.unstickT-=dt;mx=ai.unx;my=ai.uny}
   else switch(ai.state){
     case 'sleep':break;
-    case 'tree':{let t=ai.tree;if(!t||t.down)t=ai.tree=nearestTree(a);if(!t){ai.state='roam';break}
+    case 'tree':{let t=ai.tree;if(!t||t.down||Math.hypot(t.x,t.y)>(G.zone.r*(G.t>G.zone.start?0.7:1)-40))t=ai.tree=nearestTree(a);if(!t){ai.state='roam';break}
       if(dist(a,t)>a.r+t.r+20){const an=angTo(a,t);mx=Math.cos(an);my=Math.sin(an)}else doAction(a);break}
     case 'fight':case 'hunt':{if(!tg||!tg.alive){ai.state='roam';ai.wp=null;break}
-      const d=dist(a,tg),an=angTo(a,tg);const want=ai.state==='fight'?P.range:Math.min(P.range,tg.type==='urso'?300:200);
+      const d=dist(a,tg),an=angTo(a,tg);const rng=arrowLife(a)*arrowSpeed(a,false);const want=ai.state==='fight'?Math.min(P.range,rng*0.7):Math.min(P.range,tg.type==='urso'?300:200,rng*0.7);
       const hiding=curStep(a).g==='hide'&&ai.spot&&dist(a,ai.spot)<60;
-      if(!hiding){if(d>want+60){mx=Math.cos(an);my=Math.sin(an)}else if(d<want-80){mx=-Math.cos(an);my=-Math.sin(an)}
-        ai.strafeT-=dt;if(ai.strafeT<=0){ai.strafeT=rand(0.6,1.6);ai.strafe=Math.random()<0.5?-1:1}
-        if(ai.state==='fight'&&d<want+150){mx+=Math.cos(an+Math.PI/2)*ai.strafe*0.8;my+=Math.sin(an+Math.PI/2)*ai.strafe*0.8}}
+      if(!hiding){if(d>want+40){mx=Math.cos(an);my=Math.sin(an)}else if(d<want-130){mx=-Math.cos(an)*0.7;my=-Math.sin(an)*0.7}
+        ai.strafeT-=dt;if(ai.strafeT<=0){ai.strafeT=rand(1.4,2.6);ai.strafe=Math.random()<0.5?-1:1}
+        if(ai.state==='fight'&&d<=want+40&&!tg.T&&tg.arco){mx+=Math.cos(an+Math.PI/2)*ai.strafe*0.6;my+=Math.sin(an+Math.PI/2)*ai.strafe*0.6}}
       a.face=an;
       const range=arrowLife(a)*arrowSpeed(a,false)*0.85;
       if(d<range&&a.shootCd<=0&&arrowsOf(a)>0){a.face=aimLead(a,tg)+rand(-P.acc,P.acc);shoot(a)}
@@ -592,11 +595,16 @@ function botControl(a,dt){
     case 'flee':{if(!tg||!tg.alive||dist(a,tg)>460){ai.state='roam';ai.wp=null;break}let an=angTo(tg,a)+0.4;const nx=a.x+Math.cos(an)*200,ny=a.y+Math.sin(an)*200;if(Math.hypot(nx,ny)>G.zone.r*0.9)an=Math.atan2(-a.y,-a.x)+0.8;mx=Math.cos(an);my=Math.sin(an);if(a.hp<10)doDash(a);break}
     case 'loot':{if(!tg||tg.taken){ai.state='roam';ai.wp=null;break}const an=angTo(a,tg);mx=Math.cos(an);my=Math.sin(an);break}
     case 'hide':{const t=tg;if(!t||t.down){ai.state='roam';break}const sx=t.x,sy=t.y-22;const d=Math.hypot(a.x-sx,a.y-sy);if(d>10){const an=Math.atan2(sy-a.y,sx-a.x);mx=Math.cos(an)*Math.min(1,d/40);my=Math.sin(an)*Math.min(1,d/40)}break}
-    case 'stalk':{if(!tg||!tg.alive){ai.state='roam';break}const d=dist(a,tg),an=angTo(a,tg);if(d>480){mx=Math.cos(an);my=Math.sin(an)}else if(d<400){mx=-Math.cos(an)*0.6;my=-Math.sin(an)*0.6}a.face=an;break}
+    case 'stalk':{if(!tg||!tg.alive){ai.state='roam';break}const d=dist(a,tg),an=angTo(a,tg);if(d>420){mx=Math.cos(an);my=Math.sin(an)}a.face=an;break}
     case 'patrol':{ai.pa=(ai.pa===undefined?Math.atan2(a.y,a.x):ai.pa)+dt*0.12;const rr=G.zone.r*0.78,px=Math.cos(ai.pa)*rr,py=Math.sin(ai.pa)*rr,an=Math.atan2(py-a.y,px-a.x);mx=Math.cos(an);my=Math.sin(an);break}
     default:{ai.wpT-=dt;if(!ai.wp||dist(a,ai.wp)<40||ai.wpT<=0){let k=0;do{ai.wp=randInCircle(G.zone.r*(P.fast?0.6:0.45))}while(k++<20&&bearAlive()&&Math.hypot(ai.wp.x,ai.wp.y)<450);ai.wpT=P.fast?12:8}const an=angTo(a,ai.wp);mx=Math.cos(an);my=Math.sin(an)}
   }
+  {const l0=Math.hypot(mx,my);if(l0>0.3&&ai.unstickT<=0){const ux=mx/l0,uy=my/l0;let ax=0,ay=0;
+    for(const t of treesNear(a.x,a.y)){if(t.down)continue;const dx=t.x-a.x,dy=t.y-a.y,fw=dx*ux+dy*uy;if(fw<=0||fw>70)continue;const lat=dx*-uy+dy*ux,need=a.r+t.r+8;if(Math.abs(lat)>need)continue;
+      const sgn=lat>0?-1:1;const w=(1-fw/70)*(need-Math.abs(lat))/need*2.2;ax+=-uy*sgn*w;ay+=ux*sgn*w}
+    mx+=ax;my+=ay;ai.lmx=ux;ai.lmy=uy}}
   const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}
+  ai.intent=l>0.3;
   if(!['fight','hunt','melee','stalk'].includes(ai.state)&&(mx||my))a.face=Math.atan2(my,mx);
   if(a.eagleCd<=0&&(ai.state==='roam'||ai.state==='stalk')&&Math.random()<0.003)doEagle(a);
   if(P.fast&&ai.state==='roam'&&a.dashCd<=0&&Math.random()<0.01)doDash(a);
