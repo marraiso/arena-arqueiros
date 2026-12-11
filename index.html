@@ -30,6 +30,9 @@ canvas{display:block;cursor:crosshair}
 #cbar button{width:44px;height:44px;border-radius:11px;border:1.5px solid rgba(255,255,255,.25);background:rgba(20,14,8,.55);color:#fff;font:600 20px Rubik,sans-serif;position:relative;padding:0;touch-action:none;cursor:pointer;opacity:.45;-webkit-touch-callout:none}
 #cbar button.ok{opacity:1;border-color:#9be37a;box-shadow:0 0 8px rgba(155,227,122,.55)}
 #cbar button.done{opacity:.3}#cbar button.done::after{content:'✓';position:absolute;right:2px;bottom:0;font-size:12px;color:#9be37a}
+#cbar kbd{display:none;position:absolute;left:2px;bottom:1px;font:800 11px Rubik,sans-serif;color:#fff;background:rgba(0,0,0,.6);border-radius:4px;padding:0 3px;line-height:14px}
+body.pc #cbar kbd{display:block}
+body.pc #cbar button{opacity:.6}body.pc #cbar button.ok{opacity:1}body.pc #cbar button.done{opacity:.35}
 #cbar button sup{position:absolute;right:3px;top:1px;font-size:11px;font-weight:800;color:#ffd27a}
 #tip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:8;background:rgba(24,20,14,.95);border:2px solid #a8743f;border-radius:12px;padding:8px 12px;font-size:13px;max-width:280px;text-align:center;pointer-events:none}
 #tip b{display:block;font-size:15px}#tip small{display:block;color:#d8c8b0}#tip em{font-style:normal;color:#bff0a8}
@@ -919,10 +922,11 @@ $('craftList').addEventListener('click',e=>{const b=e.target.closest('button[dat
 $('craftX').addEventListener('click',closeCraft);
 buildCraft();
 const RICON={arco:'🏹',flechas:'➶',flechasP:'✒️',aljava:'🎒',reforcado:'🏹',bandagem:'🩹'};
-$('cbar').innerHTML=RECIPES.map(r=>`<button data-id="${r.id}" tabindex="-1" aria-label="${r.nome}">${RICON[r.id]}${r.id==='reforcado'?'<sup>+</sup>':''}${r.id==='flechasP'?'<sup>➶</sup>':''}</button>`).join('');
+$('cbar').innerHTML=RECIPES.map(r=>`<button data-id="${r.id}" tabindex="-1" aria-label="${r.nome}">${RICON[r.id]}${r.id==='reforcado'?'<sup>+</sup>':''}${r.id==='flechasP'?'<sup>➶</sup>':''}<kbd>${r.key}</kbd></button>`).join('');
+if(!TOUCH)document.body.classList.add('pc');
 let tipT=null,tipShown=false;
 function showTip(id){const r=RECIPES.find(x=>x.id===id);const p=G&&G.player;const cost=Object.entries(r.custo).map(([k,v])=>`<em>${v} ${ITEM_ICON[k]}</em>`).join(' ');const bl=p?r.bloq(p):'';
-  $('tip').innerHTML=`<b>${r.nome}</b><small>${r.desc}</small>Custa ${cost}${bl?`<small>(${bl})</small>`:''}`;$('tip').classList.remove('hidden');tipShown=true}
+  $('tip').innerHTML=`<b>${r.nome}${TOUCH?'':' (tecla '+r.key+')'}</b><small>${r.desc}</small>Custa ${cost}${bl?`<small>(${bl})</small>`:''}`;$('tip').classList.remove('hidden');tipShown=true}
 function hideTip(){clearTimeout(tipT);tipT=null;$('tip').classList.add('hidden')}
 for(const b of $('cbar').querySelectorAll('button')){
   b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();tipShown=false;clearTimeout(tipT);tipT=setTimeout(()=>showTip(b.dataset.id),1000);try{b.setPointerCapture(e.pointerId)}catch(_){}});
