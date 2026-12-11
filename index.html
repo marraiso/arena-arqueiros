@@ -131,7 +131,7 @@ h3{margin:14px 0 4px;font-size:16px}
       <li>Coelho dá couro, ave dá pena, javali dá presa. O urso guarda o centro.</li>
       <li>Seja o último de pé.</li>
     </ol>
-    <p>Cada sala online aceita até 8 jogadores, e várias salas podem estar abertas ao mesmo tempo. O ranking de cada sala fica guardado no aparelho de quem criou a sala.</p>
+    <p>Cada sala online aceita até 8 jogadores, e várias salas podem estar abertas ao mesmo tempo. O ranking começa do zero sempre que uma sala é criada e vale enquanto ela estiver aberta.</p>
     <p>Celular: área de baixo à esquerda anda; à direita, arraste pra mirar e solte pra atirar. Um toque rápido atira no alvo mais perto ou corta a árvore em que você está encostado.<br>PC: WASD anda · mouse mira · botão esquerdo atira (segure pra atirar sem parar) · botão direito, E ou espaço cortam · teclas 1 a 6 criam itens · C abre os atributos · Q disparada · F águia.</p>
   </details>
 </div></div>
@@ -385,10 +385,10 @@ function finishMatch(w){
 function endMatchUI(){if(G.winner===G.player)G.place=1;G.over=true;setTimeout(()=>{hideDead();showEnd()},900)}
 const PTS=[0,10,7,5,4,3,2,1,1];
 const rankKey=()=>NET.mode==='solo'?'arena_rank_solo':'arena_rank_v1';
-function loadRank(){try{return JSON.parse(localStorage.getItem(rankKey())||'{}')||{}}catch(e){return{}}}
+function loadRank(){if(NET.mode==='host')return NET.roomRank||(NET.roomRank={});try{return JSON.parse(localStorage.getItem(rankKey())||'{}')||{}}catch(e){return{}}}
 function rankAll(r){r=r||loadRank();return Object.entries(r).map(([n,e])=>[n,e.pts,e.wins,e.kills,e.games,e.bot?1:0]).sort((x,y)=>y[1]-x[1]||y[2]-x[2]||y[3]-x[3])}
 function rankTop(r){return rankAll(r).slice(0,10)}
-function updateRank(res){const r=loadRank();for(const [name,place,kills,bot] of res){const e=r[name]||(r[name]={pts:0,wins:0,kills:0,games:0});if(bot)e.bot=true;else delete e.bot;e.games++;e.kills+=kills;if(place===1)e.wins++;e.pts+=(PTS[place]||1)+kills*2}try{localStorage.setItem(rankKey(),JSON.stringify(r))}catch(e){}NET.rank=rankTop(r)}
+function updateRank(res){const r=loadRank();for(const [name,place,kills,bot] of res){const e=r[name]||(r[name]={pts:0,wins:0,kills:0,games:0});if(bot)e.bot=true;else delete e.bot;e.games++;e.kills+=kills;if(place===1)e.wins++;e.pts+=(PTS[place]||1)+kills*2}if(NET.mode==='host')NET.roomRank=r;else try{localStorage.setItem(rankKey(),JSON.stringify(r))}catch(e){}NET.rank=rankTop(r)}
 function rankHTML(rk){if(!rk||!rk.length)return'<p class="small">Ainda sem partidas aqui.</p>';return'<table class="rank"><tr><th>#</th><th>Jogador</th><th>Pts</th><th>Vit.</th><th>Abat.</th></tr>'+rk.map((e,i)=>`<tr${e[0]===NET.name&&!e[5]?' class="me"':''}><td>${i+1}</td><td>${esc(e[0])}${e[5]?' 🤖':''}</td><td>${e[1]}</td><td>${e[2]}</td><td>${e[3]}</td></tr>`).join('')+'</table><p class="small">Pontos: 1º = 10, 2º = 7, 3º = 5, 4º = 4… e +2 por abate. 🤖 = bot</p>'}
 function buildIntro(){const all=rankAll(),pos={};all.forEach((e,i)=>{pos[e[0]]=[i+1,e[1],e[2],e[4]]});
   return G.archers.map(a=>{const r=pos[a.name];return[a.name,a.ci,a.ctrl==='bot'&&!a.wasHuman?1:0,r?r[0]:0,r?r[1]:0,r?r[2]:0,r?r[3]:0,(SKINS[a.skin]?SKINS[a.skin].nome+(a.pers?' · ':''):'')+(a.pers?a.pers.desc:'')]}).sort((x,y)=>(x[3]||999)-(y[3]||999))}
@@ -739,7 +739,7 @@ function hostRoom(i){
     if(i>MAX_ROOMS){leaveOnline();showMenu();lobbyMsg('Muitas salas abertas agora. Tente de novo mais tarde.');return}
     let peer;try{peer=new Peer(ROOM_PREFIX+i,{debug:0})}catch(e){onlineFail();return}
     NET.peer=peer;
-    peer.on('open',()=>{NET.roomNo=i;NET.rank=rankTop();showLobby(true);lobbyMsg('')});
+    peer.on('open',()=>{NET.roomNo=i;NET.roomRank={};NET.rank=rankTop();showLobby(true);lobbyMsg('')});
     peer.on('error',e=>{if(e.type==='unavailable-id'){try{peer.destroy()}catch(_){}if(NET.peer===peer){NET.peer=null;hostRoom(i+1)}}else if(e.type!=='peer-unavailable'){lobbyMsg('Erro de conexão ('+e.type+').');if(!NET.roomNo)onlineFail()}});
     peer.on('disconnected',()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}});
     peer.on('connection',conn=>{
