@@ -143,7 +143,7 @@ const cv=$('c'),ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1,ZOOM=1;
 const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 const Z={top:0,w:0};
-function layoutZones(){Z.top=H-Math.min(H*0.42,320);Z.w=Math.min(W*0.46,300);const bx=W-Z.w/2-24;$('bDash').style.left=bx+'px';$('bDash').style.top=(Z.top-30)+'px';$('bEagle').style.left=bx+'px';$('bEagle').style.top=(Z.top-90)+'px';$('craft').style.maxHeight=Math.max(200,Z.top-48-100)+'px'}
+function layoutZones(){Z.top=H-Math.min(H*0.42,320);Z.w=Math.min(W*0.46,300);const bx=W-Z.w/2-24,cb=$('cbar');cb.style.bottom=(H-Z.top+6)+'px';const cbTop=Z.top-6-56;$('tip').style.bottom=(H-cbTop+8)+'px';$('bDash').style.left=bx+'px';$('bDash').style.top=(cbTop-58)+'px';$('bEagle').style.left=bx+'px';$('bEagle').style.top=(cbTop-118)+'px';$('craft').style.maxHeight=Math.max(200,Z.top-48-100)+'px'}
 function inZone(x,y){if(y<Z.top)return null;if(x<=Z.w)return'move';if(x>=W-Z.w)return'aim';return null}
 function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.width=W+'px';cv.style.height=H+'px';ZOOM=Math.max(0.75,Math.min(1.2,Math.min(W,H)/520));layoutZones()}
 addEventListener('resize',resize);resize();
@@ -856,10 +856,10 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key===' '&&started&&!(e.target&&e.target.tagName==='INPUT'))e.preventDefault()});
 cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;usingTouch=false});
 addEventListener('contextmenu',e=>{if(!(e.target&&e.target.tagName==='INPUT'))e.preventDefault()},{capture:true});
-cv.addEventListener('mousedown',e=>{if(e.button===0&&e.clientX<170&&e.clientY<44&&started&&G){toggleCraft();return}usingTouch=false;mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;if(e.button===0){mouseDown=true;if(canAct())playerShoot(G.player)}else if(e.button===2){holdAcao=true;if(canAct())doAction(G.player)}});
+cv.addEventListener('mousedown',e=>{if(e.button===0&&e.clientX<170&&e.clientY<84&&started&&G){toggleCraft();return}usingTouch=false;mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;if(e.button===0){mouseDown=true;if(canAct())playerShoot(G.player)}else if(e.button===2){holdAcao=true;if(canAct())doAction(G.player)}});
 addEventListener('mouseup',e=>{if(e.button===2)holdAcao=false;else mouseDown=false});
 cv.addEventListener('touchstart',e=>{e.preventDefault();usingTouch=true;
-  for(const t of e.changedTouches){if(t.clientX<170&&t.clientY<44&&started&&G){toggleCraft();continue}const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};const z=inZone(t.clientX,t.clientY);if(z&&!sticks[z])sticks[z]=s}},{passive:false});
+  for(const t of e.changedTouches){if(t.clientX<170&&t.clientY<84&&started&&G){toggleCraft();continue}const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};const z=inZone(t.clientX,t.clientY);if(z&&!sticks[z])sticks[z]=s}},{passive:false});
 cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){for(const k of['move','aim']){const s=sticks[k];if(s&&s.id===t.identifier){s.x=t.clientX;s.y=t.clientY}}}},{passive:false});
 function touchEnd(e){for(const t of e.changedTouches){
   if(sticks.move&&sticks.move.id===t.identifier)sticks.move=null;
@@ -1044,6 +1044,8 @@ function drawHUD(){
 
   const inv=[['🪵',p.inv.madeira],['🪶',p.inv.pena],['🟫',p.inv.couro],['🦷',p.inv.presa]].filter(v=>v[1]>0).map(v=>v[0]+v[1]).join(' ');
   txt('❤'+Math.max(0,Math.ceil(p.hp))+'  '+(p.arco?'➶'+arrowsOf(p)+'  ':'')+inv,x,20,'#fff',13);
+  {let yy=38;for(const [k,lb,c] of [['forca','Força','#ff9a6a'],['vel','Veloc.','#7ad0ff'],['hab','Habil.','#ffd84d']]){const st=p.stats[k],fr=st.lv>=MAXLV?1:st.xp/need(st.lv);
+    txt(lb+' '+st.lv,x,yy,'rgba(255,255,255,.9)',11,'left',600);ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(x+62,yy-3,72,6);ctx.fillStyle=c;ctx.fillRect(x+62,yy-3,72*fr,6);yy+=14}}
   const zm=G.t<G.zone.start?'Zona '+mmss(G.zone.start-G.t):G.t<G.zone.end?'Zona fechando':'Zona final';
   const mr=Math.min(42,W*0.11),mcx=W-mr-12,mcy=mr+12,sc=mr/R;
   txt(zm+' · '+G.alive+' vivos',W-12,mr*2+32,G.t<G.zone.start||G.t>=G.zone.end?'rgba(255,255,255,.85)':'#ff9aa8',12,'right');
