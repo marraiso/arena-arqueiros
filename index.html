@@ -439,7 +439,7 @@ function remoteUpdate(a,dt){
 
 /* ---------- bots ---------- */
 const bearAlive=()=>G.animals.some(m=>m.type==='urso'&&m.alive);
-function nearestTree(a){let b=null,bd=1e9;const zr=(G.zone.r-40)**2,bear=bearAlive();for(const t of G.trees){if(t.down)continue;const q0=t.x*t.x+t.y*t.y;if(q0>zr||(bear&&q0<450*450))continue;const d=d2(a.x,a.y,t.x,t.y);if(d<bd){bd=d;b=t}}return b}
+function nearestTree(a){let b=null,bd=1e9;const zf=G.t>G.zone.start?0.7:1,zr=(G.zone.r*zf-40)**2,bear=bearAlive()&&G.zone.r>700;for(const t of G.trees){if(t.down)continue;const q0=t.x*t.x+t.y*t.y;if(q0>zr||(bear&&q0<450*450))continue;const d=d2(a.x,a.y,t.x,t.y);if(d<bd){bd=d;b=t}}return b}
 function aimLead(a,tg){const spd=arrowSpeed(a,a.flechasP>0);const t=dist(a,tg)/spd*0.7;return Math.atan2(tg.y+(tg.vy||0)*t-a.y,tg.x+(tg.vx||0)*t-a.x)}
 /* ---------- bots com personalidade ---------- */
 /* plan: passos em ordem; o último se repete. g: kill|upgrade|hide|wood|hunt|animals|bear|stalk|roam|loot|patrol */
@@ -501,7 +501,7 @@ function botThink(a){
   /* dormindo */
   if(ai.sleepT>0){if(a.lastHitBy){ai.sleepT=0;say(a,'Hã?! Quem foi?!')}else{set('sleep');return}}
   /* zona */
-  if(Math.hypot(a.x,a.y)>G.zone.r*0.92){const e=nearestEnemy(a,200);if(e&&has)set('fight',e);else{set('roam');ai.wp={x:a.x*0.3,y:a.y*0.3};ai.wpT=3}return}
+  if(Math.hypot(a.x,a.y)>G.zone.r*(G.t>G.zone.start?0.8:0.92)){const e=nearestEnemy(a,200);if(e&&has)set('fight',e);else{set('roam');ai.wp={x:a.x*0.15,y:a.y*0.15};ai.wpT=4}return}
   /* urso perto */
   const bear=G.animals.find(m=>m.type==='urso'&&m.alive&&dist(a,m)<280);
   if(bear&&!(st.g==='bear'&&has&&arrowsOf(a)>=8)){set('flee',bear);return}
@@ -520,13 +520,16 @@ function botThink(a){
   /* troca de passo */
   if(!ai.random&&stepDone(a,st)&&ai.step<P.plan.length-1){ai.step++;startStep(a);const ns=curStep(a);const fr={kill:'Hora da caçada!',upgrade:'Preciso de equipamento melhor…',hide:'Vou ficar quietinho aqui.',hunt:'Hora de caçar bicho!',bear:'Cadê aquele urso?!',wood:'Mais madeira!',roam:'Bora dar uma volta!',patrol:'Iniciando ronda!',loot:'Quem perdeu isso?'}[ns.g];if(fr)say(a,fr)}
   if(P.random&&(ai.randT=(ai.randT||0)-0.3)<=0){ai.randT=30;ai.random={g:RANDOM_GOALS[Math.floor(Math.random()*RANDOM_GOALS.length)]};startStep(a);say(a,{kill:'Agora eu quero briga!',hide:'Agora vou me esconder!',hunt:'Agora vou caçar bicho!',roam:'Agora vou passear!',loot:'Agora vou catar coisa!',upgrade:'Agora vou me equipar!'}[ai.random.g])}
-  const g=(ai.random||st).g;
+  const late=G.t>(P.coward?130:70);
+  let g=(ai.random||st).g;
+  if(late&&(g==='roam'||g==='patrol'||g==='hide'||g==='animals'||g==='hunt'||g==='loot'||g==='wood'||(g==='upgrade'&&ai.stepT>40)))g='kill';
+  if(late&&!ai.lateSaid){ai.lateSaid=true;say(a,'Agora é pra valer!')}
   const opp=r=>{const e=nearestEnemy(a,r);if(e){set(P.melee&&dist(a,e)<260?'melee':'fight',e);return true}return false};
   switch(g){
     case 'kill':{
       let e=null;
       if(st.lead){let best=-1;for(const o of G.archers){if(o===a||!o.alive)continue;if(o.kills>best){best=o.kills;e=o}}if(best<=0)e=nearestEnemy(a,P.sense)}
-      else e=nearestEnemy(a,P.sense);
+      else e=nearestEnemy(a,P.sense)||nearestEnemy(a,1e9);
       if(e){set(P.melee&&dist(a,e)<300?'melee':'fight',e);return}
       if(arrowsOf(a)<8&&a.inv.madeira<1){set('tree');return}
       if(ai.state!=='roam'){set('roam');ai.wp=null}return}
@@ -578,7 +581,7 @@ function botControl(a,dt){
       const hiding=curStep(a).g==='hide'&&ai.spot&&dist(a,ai.spot)<60;
       if(!hiding){if(d>want+60){mx=Math.cos(an);my=Math.sin(an)}else if(d<want-80){mx=-Math.cos(an);my=-Math.sin(an)}
         ai.strafeT-=dt;if(ai.strafeT<=0){ai.strafeT=rand(0.6,1.6);ai.strafe=Math.random()<0.5?-1:1}
-        if(ai.state==='fight'){mx+=Math.cos(an+Math.PI/2)*ai.strafe*0.8;my+=Math.sin(an+Math.PI/2)*ai.strafe*0.8}}
+        if(ai.state==='fight'&&d<want+150){mx+=Math.cos(an+Math.PI/2)*ai.strafe*0.8;my+=Math.sin(an+Math.PI/2)*ai.strafe*0.8}}
       a.face=an;
       const range=arrowLife(a)*arrowSpeed(a,false)*0.85;
       if(d<range&&a.shootCd<=0&&arrowsOf(a)>0){a.face=aimLead(a,tg)+rand(-P.acc,P.acc);shoot(a)}
@@ -591,7 +594,7 @@ function botControl(a,dt){
     case 'hide':{const t=tg;if(!t||t.down){ai.state='roam';break}const sx=t.x,sy=t.y-22;const d=Math.hypot(a.x-sx,a.y-sy);if(d>10){const an=Math.atan2(sy-a.y,sx-a.x);mx=Math.cos(an)*Math.min(1,d/40);my=Math.sin(an)*Math.min(1,d/40)}break}
     case 'stalk':{if(!tg||!tg.alive){ai.state='roam';break}const d=dist(a,tg),an=angTo(a,tg);if(d>480){mx=Math.cos(an);my=Math.sin(an)}else if(d<400){mx=-Math.cos(an)*0.6;my=-Math.sin(an)*0.6}a.face=an;break}
     case 'patrol':{ai.pa=(ai.pa===undefined?Math.atan2(a.y,a.x):ai.pa)+dt*0.12;const rr=G.zone.r*0.78,px=Math.cos(ai.pa)*rr,py=Math.sin(ai.pa)*rr,an=Math.atan2(py-a.y,px-a.x);mx=Math.cos(an);my=Math.sin(an);break}
-    default:{ai.wpT-=dt;if(!ai.wp||dist(a,ai.wp)<40||ai.wpT<=0){let k=0;do{ai.wp=randInCircle(G.zone.r*(P.fast?0.85:0.6))}while(k++<20&&bearAlive()&&Math.hypot(ai.wp.x,ai.wp.y)<450);ai.wpT=P.fast?12:8}const an=angTo(a,ai.wp);mx=Math.cos(an);my=Math.sin(an)}
+    default:{ai.wpT-=dt;if(!ai.wp||dist(a,ai.wp)<40||ai.wpT<=0){let k=0;do{ai.wp=randInCircle(G.zone.r*(P.fast?0.6:0.45))}while(k++<20&&bearAlive()&&Math.hypot(ai.wp.x,ai.wp.y)<450);ai.wpT=P.fast?12:8}const an=angTo(a,ai.wp);mx=Math.cos(an);my=Math.sin(an)}
   }
   const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}
   if(!['fight','hunt','melee','stalk'].includes(ai.state)&&(mx||my))a.face=Math.atan2(my,mx);
