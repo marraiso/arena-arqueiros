@@ -257,6 +257,7 @@ function actionTarget(a){
 }
 function doAction(a){
   if(!a.alive||a.swingT>0)return;
+  if(a===G.player){const tg0=actionTarget(a);if(tg0&&tg0.kind==='tree')a.chopAt=performance.now()}
   if(NET.mode==='client'){a.swingT=SWING;const tg=actionTarget(a);if(tg)a.face=angTo(a,tg.o);netSend({k:'a'});return}
   const tg=actionTarget(a);a.swingT=SWING;
   if(!tg)return;
@@ -864,7 +865,8 @@ function touchEnd(e){for(const t of e.changedTouches){
   if(sticks.move&&sticks.move.id===t.identifier)sticks.move=null;
   if(sticks.aim&&sticks.aim.id===t.identifier){const s=sticks.aim;sticks.aim=null;if(!canAct())continue;const p=G.player;
     if(Math.hypot(s.x-s.ox,s.y-s.oy)>18){p.face=Math.atan2(s.y-s.oy,s.x-s.ox);playerShoot(p)}
-    else if(nearTree(p)){if(!s.chopped)doAction(p)}
+    else if(s.chopped||performance.now()-(p.chopAt||0)<700){if(!nearTree(p))p.chopAt=performance.now();else if(!s.chopped)doAction(p)}
+    else if(nearTree(p)){doAction(p)}
     else if((!p.arco||!arrowsOf(p))&&actionTarget(p))doAction(p);
     else{const tg=autoTarget(p);if(tg&&p.arco&&arrowsOf(p))p.face=aimLead(p,tg);playerShoot(p)}}}}
 cv.addEventListener('touchend',touchEnd);cv.addEventListener('touchcancel',touchEnd);
