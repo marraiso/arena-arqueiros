@@ -228,7 +228,7 @@ const SKINS=[
   {id:'farmer',nome:'Atirador de Frangos',proj:'chicken',pn:'Frango'},
   {id:'frank',nome:'Frankenstein',proj:'head',pn:'A própria cabeça'},
   {id:'princess',nome:'Princesa',proj:'umbrella',pn:'Guarda-chuva fechado'}];
-const PROJ={arrow:{i:0,rot:'dir',s:0.9},arrowG:{i:5,rot:'dir',s:0.9},shuriken:{i:1,rot:'spin',s:0.7},chicken:{i:2,rot:'flip',s:0.85},head:{i:3,rot:'spin',s:0.8},umbrella:{i:23,rot:'dir',s:1}};
+const PROJ={arrow:{i:0,rot:'dir',s:1.05},arrowG:{i:5,rot:'dir',s:1.05},shuriken:{i:1,rot:'spin',s:1.1},chicken:{i:2,rot:'flip',s:1.1},head:{i:3,rot:'spin',s:1.05},umbrella:{i:23,rot:'dir',s:1.35}};
 const PROJ_KEYS=Object.keys(PROJ);
 const ICO={arrow:0,heart:6,arco:7,flechas:8,flechasP:9,aljava:10,reforcado:11,bandagem:12,dash:13,eagle:14,madeira:15,pena:16,couro:17,presa:18,trophy:21,crown:22};
 const ANI={coelho:{img:'rabbit_run',n:4,sc:1.0},ave:{img:'bird_fly',n:4,sc:1.2},javali:{img:'boar_run',n:4,sc:0.95},urso:{img:'bear_walk',n:6,sc:1.05}};
@@ -914,14 +914,13 @@ addEventListener('contextmenu',e=>{if(!(e.target&&e.target.tagName==='INPUT'))e.
 cv.addEventListener('mousedown',e=>{if(e.button===0&&e.clientX<170&&e.clientY<84&&started&&G){toggleCraft();return}usingTouch=false;mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;if(e.button===0){mouseDown=true;if(canAct())playerShoot(G.player)}else if(e.button===2){holdAcao=true;if(canAct())doAction(G.player)}});
 addEventListener('mouseup',e=>{if(e.button===2)holdAcao=false;else mouseDown=false});
 cv.addEventListener('touchstart',e=>{e.preventDefault();usingTouch=true;
-  for(const t of e.changedTouches){if(t.clientX<170&&t.clientY<84&&started&&G){toggleCraft();continue}const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};const z=inZone(t.clientX,t.clientY);if(z&&!sticks[z])sticks[z]=s}},{passive:false});
+  for(const t of e.changedTouches){if(t.clientX<170&&t.clientY<84&&started&&G){toggleCraft();continue}const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY,t0:performance.now()};const z=inZone(t.clientX,t.clientY);if(z&&!sticks[z])sticks[z]=s}},{passive:false});
 cv.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){for(const k of['move','aim']){const s=sticks[k];if(s&&s.id===t.identifier){s.x=t.clientX;s.y=t.clientY}}}},{passive:false});
 function touchEnd(e){for(const t of e.changedTouches){
   if(sticks.move&&sticks.move.id===t.identifier)sticks.move=null;
   if(sticks.aim&&sticks.aim.id===t.identifier){const s=sticks.aim;sticks.aim=null;if(!canAct())continue;const p=G.player;
     if(Math.hypot(s.x-s.ox,s.y-s.oy)>18){p.face=Math.atan2(s.y-s.oy,s.x-s.ox);playerShoot(p)}
-    else if(s.chopped||performance.now()-(p.chopAt||0)<700){if(!nearTree(p))p.chopAt=performance.now();else if(!s.chopped)doAction(p)}
-    else if(nearTree(p)){doAction(p)}
+    else if(s.chopped){}
     else if((!p.arco||!arrowsOf(p))&&actionTarget(p))doAction(p);
     else{const tg=autoTarget(p);if(tg&&p.arco&&arrowsOf(p))p.face=aimLead(p,tg);playerShoot(p)}}}}
 cv.addEventListener('touchend',touchEnd);cv.addEventListener('touchcancel',touchEnd);
@@ -951,7 +950,8 @@ function playerControl(dt){
   else if(mx||my)p.face=Math.atan2(my,mx);
   if(mouseDown&&!usingTouch)playerShoot(p);
   if(holdAcao)doAction(p);
-  if(sticks.aim&&Math.hypot(sticks.aim.x-sticks.aim.ox,sticks.aim.y-sticks.aim.oy)<=18&&nearTree(p)){doAction(p);sticks.aim.chopped=true}
+  if(sticks.aim&&!sticks.aim.aimed&&Math.hypot(sticks.aim.x-sticks.aim.ox,sticks.aim.y-sticks.aim.oy)<=18&&performance.now()-sticks.aim.t0>260&&nearTree(p)){doAction(p);sticks.aim.chopped=true}
+  if(sticks.aim&&Math.hypot(sticks.aim.x-sticks.aim.ox,sticks.aim.y-sticks.aim.oy)>18)sticks.aim.aimed=true;
   if(NET.mode==='client'){tickTimers(p,dt);moveArcher(p,dt,mx,my)}
   else updArcher(p,dt,mx,my);
 }
@@ -1115,7 +1115,7 @@ function render(){
   for(const e of ents){if(e[1]===0)drawAnimal(e[2]);else if(e[1]===1)drawArcher(e[2]);else drawTree(e[2],p)}
   if(p.alive&&p.arco&&(sticks.aim||(!usingTouch&&mouse.active))){const len=Math.min(AIM_MAX,arrowLife(p)*arrowSpeed(p,false));ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.setLineDash([8,10]);ctx.beginPath();ctx.moveTo(p.x,p.y-14);ctx.lineTo(p.x+Math.cos(p.face)*len,p.y-14+Math.sin(p.face)*len);ctx.stroke();ctx.setLineDash([])}
   for(const ar of G.arrows){if(!vis(ar.x,ar.y))continue;const a=Math.atan2(ar.vy,ar.vx);
-    if(artReady){const P=PROJ[ar.k||'arrow']||PROJ.arrow,zz=32*P.s;ctx.save();ctx.translate(ar.x,ar.y-16);
+    if(artReady){const P=PROJ[ar.k||'arrow']||PROJ.arrow,zz=32*P.s;ctx.fillStyle='rgba(0,0,0,.25)';ell(ar.x,ar.y+4,9,3);ctx.save();ctx.translate(ar.x,ar.y-16);
       if(P.rot==='dir')ctx.rotate(a);else if(P.rot==='spin')ctx.rotate(G.t*16);else{if(ar.vx<0)ctx.scale(-1,1);ctx.translate(0,Math.sin(G.t*30)*2)}
       if(ar.crit){ctx.fillStyle='rgba(255,90,70,.35)';circ(0,0,zz*0.45)}
       ctx.drawImage(IMG.items,P.i*32,0,32,32,-zz/2,-zz/2,zz,zz);ctx.restore();continue}
