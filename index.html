@@ -66,6 +66,7 @@ body.art .card{padding:6px 10px}body.art #craft{padding:2px 4px}body.art #tip{pa
 .skins{margin-top:10px}#skinGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
 #skinGrid button{margin:0;min-height:0;padding:6px 2px 4px;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.15);border-radius:10px;color:#fff;font:600 11px Rubik,sans-serif;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
 #skinGrid button.sel{border-color:#ffd27a;background:rgba(255,210,122,.18)}
+.maps{margin-top:10px}.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}.card .mgrid button{margin:0;box-shadow:none;min-height:38px;padding:4px 8px;background:rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.15);border-radius:10px;color:#fff;font:600 13px Rubik,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;text-align:left}.card .mgrid button.sel{color:#fff;border-color:#ffd27a;background:rgba(255,210,122,.18)}.card .mgrid em{font-style:normal;font-weight:800;color:#ffd27a;min-width:18px;text-align:right}
 #animGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:8px 0}#animGrid div{background:rgba(0,0,0,.28);border-radius:10px;padding:4px;text-align:center;font-size:11px;line-height:1.25}#animGrid b{display:block;color:#ffd27a;font-size:13px}#animGrid canvas{width:96px;height:96px;image-rendering:pixelated;background:#3f7a3a;border-radius:6px}
 body.specm #cbar,body.specm #btns{display:none}
 .spec{position:fixed;top:45%;z-index:7;width:52px;height:64px;border:0;border-radius:12px;background:rgba(20,15,10,.7);color:#ffd27a;font:800 26px Rubik,sans-serif;cursor:pointer;touch-action:none}#specL{left:8px}#specR{right:8px}
@@ -108,10 +109,11 @@ h3{margin:14px 0 4px;font-size:16px}
 <div id="start" class="ov"><div class="card">
   <h1>🏹 Arena dos Arqueiros</h1>
   <div id="menu">
-    <p>8 arqueiros num mapa redondo. Aos 30 segundos a zona começa a fechar, e aos 3 minutos só sobra o círculo do urso.</p>
+    <p>8 arqueiros num mapa redondo. Aos 30 segundos a zona começa a fechar, e aos 3 minutos só sobra o círculo do chefe. São 6 mapas, cada um com bichos e árvores próprios.</p>
     <label>Seu nome <input id="nick" maxlength="12" autocomplete="off"></label>
     <div class="skins"><b>Escolha seu personagem</b><div id="skinGrid"></div><p id="skinInfo" class="small"></p></div>
     <div class="opts"><label><input type="checkbox" id="optSnd"> 🔊 Som</label><label><input type="checkbox" id="optVib"> 📳 Vibração</label><label><input type="checkbox" id="optTut"> 🎓 Tutorial</label></div>
+    <div class="maps"><b>Mapa (jogando sozinho)</b><div id="mapGrid" class="mgrid"></div></div>
     <button id="bSolo">Jogar sozinho (com bots)</button>
     <button id="bInvite" class="hidden">Entrar na sala do convite</button>
     <div class="rooms"><div class="rh"><b>Salas online</b><button id="bRefresh" class="mini">↻ Atualizar</button></div><ul id="rlist"><li class="muted">Procurando salas…</li></ul></div>
@@ -122,6 +124,7 @@ h3{margin:14px 0 4px;font-size:16px}
     <p id="roomInfo"></p>
     <div class="code" id="roomNo"></div><div id="codeTxt" style="text-align:center;font-weight:600"></div>
     <button id="bCopy" class="alt hidden">Copiar convite</button>
+    <div class="maps"><b>Vote no mapa da próxima partida</b><div id="voteGrid" class="mgrid"></div></div>
     <ul id="plist"></ul>
     <button id="bStart" class="hidden">Começar partida</button>
     <button id="bLeave" class="alt">Sair</button>
@@ -243,16 +246,39 @@ const PROJ={arrow:{i:0,rot:'dir',s:1.05},arrowG:{i:5,rot:'dir',s:1.05},shuriken:
 const PROJ_KEYS=Object.keys(PROJ);
 const ICO={arrow:0,heart:6,arco:7,flechas:8,flechasP:9,aljava:10,reforcado:11,bandagem:12,dash:13,eagle:14,madeira:15,pena:16,couro:17,presa:18,trophy:21,crown:22};
 const ANI={coelho:{img:'rabbit_run',n:4,sc:1.0},ave:{img:'bird_fly',n:4,sc:1.2},javali:{img:'boar_run',n:4,sc:0.95},urso:{img:'bear_walk',n:6,sc:1.05}};
+/* largura visível desejada (px de mundo) de cada papel, usada para escalar a arte nova */
+const ROLE_W={coelho:30,ave:34,javali:54,urso:96};
+const BIOMES=[
+ {id:'floresta',nome:'Floresta',ic:'🌲',nat:'nature',grass:'grass',water:'water',ring:'#d4bd82',center:'rgba(190,230,120,.16)',stump:4,bush:[5,11],decor:[7,9,12,8,6,13,10,14,9,7],
+  slow:{nome:'Lama',c:'#4e3520',c2:'#654428',d:'#3a2716'},an:{coelho:['Coelho','rabbit_run',4],ave:['Ave','bird_fly',4],javali:['Javali','boar_run',4],urso:['Urso','bear_walk',6]}},
+ {id:'deserto',nome:'Deserto',ic:'🏜️',nat:'nat_deserto',grass:'grass_deserto',water:'water_deserto',ring:'#bf9a58',center:'rgba(255,225,150,.18)',stump:4,bush:[5,6],decor:[7,8,9,10,11,12,13,14,11,7],
+  slow:{nome:'Areia movediça',c:'#a9824a',c2:'#bf975a',d:'#8c6a3a'},an:{coelho:['Feneco','a_feneco',6],ave:['Abutre','a_abutre',4],javali:['Escorpião','a_escorpiao',6],urso:['Monstro-de-gila','a_gila',6]}},
+ {id:'neve',nome:'Neve',ic:'❄️',nat:'nat_neve',grass:'grass_neve',water:'water_neve',ring:'#c9dbe6',center:'rgba(170,210,255,.2)',stump:4,bush:[5,14],decor:[7,8,9,10,11,12,13,6,11,7],
+  slow:{nome:'Neve funda',c:'#ffffff',c2:'#f4f9ff',d:'#c6d8e8'},an:{coelho:['Lebre-ártica','a_lebre',4],ave:['Coruja-das-neves','a_coruja',3],javali:['Lobo','a_lobo',6],urso:['Urso-polar','a_ursopolar',6]}},
+ {id:'pantano',nome:'Pântano',ic:'🐸',nat:'nat_pantano',grass:'grass_pantano',water:'water_pantano',ring:'#4b4a30',center:'rgba(150,190,90,.15)',stump:4,bush:[5,6],decor:[7,8,9,10,11,12,13,14,11,12],
+  slow:{nome:'Lodo',c:'#2a3418',c2:'#36421f',d:'#1c240f'},an:{coelho:['Sapo','a_sapo',4],ave:['Garça','a_garca',2],javali:['Cobra','a_cobra',6],urso:['Crocodilo','a_crocodilo',6]}},
+ {id:'savana',nome:'Savana',ic:'🦁',nat:'nat_savana',grass:'grass_savana',water:'water_savana',ring:'#b98a4c',center:'rgba(255,210,120,.16)',stump:4,bush:[5,6],decor:[7,8,9,10,11,12,13,14,11,8],
+  slow:{nome:'Lamaçal',c:'#6a3f22',c2:'#80502c',d:'#4f2e18'},an:{coelho:['Suricato','a_suricato',4],ave:['Avestruz','a_avestruz',6,1,52],javali:['Hiena','a_hiena',6],urso:['Leão','a_leao',6]}},
+ {id:'praia',nome:'Praia Tropical',ic:'🏝️',nat:'nat_praia',grass:'grass_praia',water:'water_praia',ring:'#f6e6b4',center:'rgba(255,255,200,.18)',stump:4,bush:[5,6],decor:[7,8,9,10,11,12,13,14,8,11],
+  slow:{nome:'Areia molhada',c:'#a88b57',c2:'#b89a64',d:'#8f744a'},an:{coelho:['Caranguejo','a_caranguejo',4],ave:['Gaivota','a_gaivota',4],javali:['Macaco','a_macaco',6],urso:['Gorila','a_gorila',6]}},
+];
+const BIO=()=>BIOMES[(G&&G.biome)||0];
+const ANI_B={};for(const B of BIOMES)for(const k in B.an){const [nm,img,n,noFly]=B.an[k];if(img===ANI[k].img)ANI_B[B.id+k]=ANI[k];else ANI_B[B.id+k]={img,n,tw:B.an[k][4]||ROLE_W[k]}}
+function aniOf(type){return ANI_B[BIO().id+type]||ANI[type]}
+function setupBiomeAnimals(){G.AN={};for(const k in ANIMALS){const d=BIO().an[k];G.AN[k]=Object.assign({},ANIMALS[k],{nome:d[0]});if(d[3])G.AN[k].fly=false}}
 const SKSC=1.45;
 const IMG={},IMG_LIST=['skin_base','skin_robin','skin_ninja','skin_farmer','skin_frank','skin_princess','bear_walk','boar_run','rabbit_run','bird_fly','grass','water','items','nature','panel'];
+for(const B of BIOMES){for(const n of [B.nat,B.grass,B.water])if(!IMG_LIST.includes(n))IMG_LIST.push(n);for(const k in B.an){const n=B.an[k][1];if(!IMG_LIST.includes(n))IMG_LIST.push(n)}}
 let artReady=false,imgN=0;const ART={foot:{},head:{},afoot:{}};
 const imok=n=>IMG[n]&&IMG[n].complete&&IMG[n].naturalWidth>0;
-function bbox(img,sx,sy,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,sx,sy,w,h,0,0,w,h);const d=x.getImageData(0,0,w,h).data;let top=h,bot=0;for(let y=0;y<h;y++)for(let i=0;i<w;i++)if(d[(y*w+i)*4+3]>10){if(y<top)top=y;if(y>bot)bot=y}return{top,bot}}
+function bbox(img,sx,sy,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,sx,sy,w,h,0,0,w,h);const d=x.getImageData(0,0,w,h).data;let top=h,bot=0,left=w,right=0;for(let y=0;y<h;y++)for(let i=0;i<w;i++)if(d[(y*w+i)*4+3]>10){if(y<top)top=y;if(y>bot)bot=y;if(i<left)left=i;if(i>right)right=i}return{top,bot,left,right}}
 function iconURL(i,px){if(!imok('items'))return null;const c=document.createElement('canvas');c.width=c.height=px;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(IMG.items,i*32,0,32,32,0,0,px,px);return c.toDataURL()}
 function onArt(){
   try{
     for(const S of SKINS){const b=bbox(IMG['skin_'+S.id],0,0,48,48);ART.foot[S.id]=b.bot;ART.head[S.id]=b.top}
     for(const k in ANI){const A=ANI[k],im=IMG[A.img];A.cw=im.width/A.n;A.ch=im.height;A.foot=bbox(im,0,0,A.cw,A.ch).bot}
+    for(const key in ANI_B){const A=ANI_B[key];if(A.tw===undefined)continue;const im=IMG[A.img];if(!im||!im.width)continue;A.cw=im.width/A.n;A.ch=im.height;const bb=bbox(im,0,0,A.cw,A.ch);A.foot=bb.bot;A.sc=A.tw/Math.max(8,(bb.right-bb.left+1))}
+    ART.pat={};for(const B of BIOMES){const mk=(img,wave)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.imageSmoothingEnabled=false;if(img&&img.width)x.drawImage(img,0,0,64,64);if(wave){x.fillStyle='rgba(255,255,255,.18)';for(let i=0;i<6;i++)x.fillRect((i*23)%60,(i*37)%60,6,2)}return ctx.createPattern(c,'repeat')};ART.pat[B.id]={grass:mk(IMG[B.grass]),water:mk(IMG[B.water],1)}}
     const gc=document.createElement('canvas');gc.width=gc.height=64;const gx=gc.getContext('2d');gx.imageSmoothingEnabled=false;gx.drawImage(IMG.grass,0,0,64,64);ART.grass=ctx.createPattern(gc,'repeat');
     const wc=document.createElement('canvas');wc.width=wc.height=64;const wx=wc.getContext('2d');wx.imageSmoothingEnabled=false;wx.drawImage(IMG.water,0,0,64,64);wx.fillStyle='rgba(255,255,255,.18)';for(let i=0;i<6;i++){wx.fillRect((i*23)%60,(i*37)%60,6,2)}ART.water=ctx.createPattern(wc,'repeat');
     ART.tmp=document.createElement('canvas');ART.tmp.width=ART.tmp.height=96;ART.tctx=ART.tmp.getContext('2d');
@@ -275,27 +301,27 @@ function makeArcher(i,name,ctrl,skin){
     lastHitBy:null,lastHitT:0,msgT:0,mvx:0,mvy:-1,place:0,outToasts:[],outFx:[],netIn:null,camX:s.x,camY:s.y,tx:s.x,ty:s.y,
     ai:{state:'tree',think:Math.random()*0.3,target:null,tree:null,wp:null,wpT:0,strafe:1,strafeT:0,lastX:s.x,lastY:s.y,unstickT:0,unx:0,uny:0}};
 }
-function blankGame(){return{t:0,trees:[],tgrid:new Map(),animals:[],archers:[],arrows:[],drops:[],fx:[],toasts:[],decor:[],bushes:[],bgrid:new Map(),netFx:[],zone:{r:R,start:30,end:180,minR:CENTER_R},over:false,winner:null,spawnT:0,player:null,cam:{x:0,y:SPAWN},spectate:null,alive:NPL,nextId:1,treesDirty:true,snapN:0,place:0}}
+function blankGame(){return{t:0,trees:[],tgrid:new Map(),animals:[],archers:[],arrows:[],drops:[],fx:[],toasts:[],decor:[],bushes:[],bgrid:new Map(),slows:[],sgrid:new Map(),biome:0,netFx:[],zone:{r:R,start:30,end:180,minR:CENTER_R},over:false,winner:null,spawnT:0,player:null,cam:{x:0,y:SPAWN},spectate:null,alive:NPL,nextId:1,treesDirty:true,snapN:0,place:0}}
 /* grade de árvores */
 const CELL=200;const gk=(cx,cy)=>cx*100003+cy;
 function buildGrid(){G.tgrid=new Map();for(const t of G.trees){const k=gk(Math.floor(t.x/CELL),Math.floor(t.y/CELL));let l=G.tgrid.get(k);if(!l)G.tgrid.set(k,l=[]);l.push(t)}}
 function treesNear(x,y){const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL),out=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=G.tgrid.get(gk(cx+i,cy+j));if(l)for(const t of l)out.push(t)}return out}
-function makeTree(x,y,crown,v){return{v:v===undefined?(Math.random()<0.15?3:Math.floor(Math.random()*3)):v,x,y,r:13,crown:crown||rand(30,40),hp:6,maxHp:6,down:false,regrow:0,shake:0}}
+function makeTree(x,y,crown,v,big){if(big===undefined)big=Math.random()<0.12?1:0;return{v:0,big,x,y,r:big?19:13,crown:(crown||rand(30,40))*(big&&!crown?1.45:1),hp:big?9:6,maxHp:big?9:6,down:false,regrow:0,shake:0}}
 function addTree(x,y,force){if(!force&&G.trees.some(t=>d2(t.x,t.y,x,y)<55*55))return;if(x*x+y*y>(R-50)**2)return;G.trees.push(makeTree(x,y))}
 const DECOR=[7,9,9,12,8,5,6,13,11,9,7];
-function makeDecor(){for(let i=0;i<1100;i++){const p=randInCircle(R-10);G.decor.push({x:p.x,y:p.y,f:DECOR[Math.floor(Math.random()*DECOR.length)],k:Math.random()<0.18?1:0,s:rand(0.6,1.3)})}}
+function makeDecor(){const DL=BIO().decor;for(let i=0;i<1100;i++){const p=randInCircle(R-10);G.decor.push({x:p.x,y:p.y,f:DL[Math.floor(Math.random()*DL.length)],k:Math.random()<0.18?1:0,s:rand(0.6,1.3)})}}
 function spawnAnimal(type,x,y){
-  const T=ANIMALS[type];let p;
+  const T=(G.AN||ANIMALS)[type];let p;
   if(x!==undefined)p={x,y};
   else{let k=0;do{p=randInCircle(Math.max(400,G.zone.r*0.95-40));k++}while(k<30&&(G.archers.some(a=>a.alive&&d2(p.x,p.y,a.x,a.y)<400*400)||d2(p.x,p.y,0,0)<350*350))}
   G.animals.push({id:G.nextId++,type,T,x:p.x,y:p.y,vx:0,vy:0,hp:T.hp,maxHp:T.hp,wanderT:0,wdir:null,atkCd:0,home:{x:p.x,y:p.y},angry:0,target:null,face:Math.random()*TAU,hitFlash:0,alive:true});
 }
 /* humans: [{name,ctrl:'local'|'remote',pid}] */
-function newGame(humans){
-  G=blankGame();
+function newGame(humans,biome){
+  G=blankGame();G.biome=biome===undefined?Math.floor(Math.random()*BIOMES.length):biome;setupBiomeAnimals();
   for(const s of SPAWNS)for(let i=0;i<3;i++){const an=Math.random()*TAU,dd=rand(110,190);addTree(s.x+Math.cos(an)*dd,s.y+Math.sin(an)*dd,true)}
   let tries=0;while(G.trees.length<620&&tries<30000){tries++;const p=randInCircle(R-70);if(SPAWNS.some(s=>d2(p.x,p.y,s.x,s.y)<90*90))continue;if(d2(p.x,p.y,0,0)<(CENTER_R-150)**2)continue;addTree(p.x,p.y)}
-  buildGrid();makeDecor();makeBushes();
+  buildGrid();makeDecor();makeBushes();makeSlows();
   const slots=new Array(NPL).fill(null);humans.forEach((h,i)=>{slots[SLOT_PREF[i]]=h});
   const pers=pickPersonalities(NPL);let pi=0;
   for(let i=0;i<NPL;i++){const h=slots[i];const P=h?null:pers[pi++];const a=makeArcher(i,h?h.name:P.nome,h?h.ctrl:'bot',h&&h.skin!==undefined?h.skin:undefined);if(h){a.pid=h.pid||null}else{a.pers=P;a.ai.step=0;a.ai.ready=false;a.ai.sleepT=P.sleep||0;startStep(a)}G.archers.push(a);if(h&&h.ctrl==='local'){a.isPlayer=true;G.player=a}}
@@ -360,16 +386,24 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
 /* ---------- moitas (esconderijos) ---------- */
 const BUSH_R=34,BUSH_IMG=[5,11,9],REVEAL_D=110;
 function buildBushGrid(){G.bgrid=new Map();for(const b of G.bushes){const k=gk(Math.floor(b.x/CELL),Math.floor(b.y/CELL));let l=G.bgrid.get(k);if(!l)G.bgrid.set(k,l=[]);l.push(b)}}
+function srand(seed){let x=seed|0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return((x>>>0)%10000)/10000}}
+function slowBlobs(p){const r=srand(p.s),B=[[0,0,p.r]];for(let i=0;i<4;i++){const a=r()*TAU,d=p.r*(0.35+r()*0.45);B.push([Math.cos(a)*d,Math.sin(a)*d*0.8,p.r*(0.45+r()*0.35)])}p.b=B;return p}
+function makeSlows(){G.slows=[];let tries=0;while(G.slows.length<42&&tries<6000){tries++;const p=randInCircle(R-160);if(SPAWNS.some(s=>d2(p.x,p.y,s.x,s.y)<220*220))continue;if(G.slows.some(o=>d2(o.x,o.y,p.x,p.y)<300*300))continue;G.slows.push(slowBlobs({x:Math.round(p.x),y:Math.round(p.y),r:Math.round(rand(45,85)),s:Math.floor(Math.random()*1e9)}))}buildSlowGrid()}
+function buildSlowGrid(){G.sgrid=new Map();for(const p of G.slows){const k=gk(Math.floor(p.x/CELL),Math.floor(p.y/CELL));let l=G.sgrid.get(k);if(!l)G.sgrid.set(k,l=[]);l.push(p)}}
+function slowAt(x,y){if(!G||!G.sgrid)return null;const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=G.sgrid.get(gk(cx+i,cy+j));if(l)for(const p of l)for(const b of p.b)if(d2(p.x+b[0],p.y+b[1],x,y)<b[2]*b[2])return p}return null}
+function drawSlows(vis){if(!G.slows)return;const S=BIO().slow;
+  for(const p of G.slows){if(!vis(p.x,p.y))continue;ctx.fillStyle=S.d;for(const b of p.b)circ(p.x+b[0],p.y+b[1]+3,b[2]+3);ctx.fillStyle=S.c;for(const b of p.b)circ(p.x+b[0],p.y+b[1],b[2]);ctx.fillStyle=S.c2;for(const b of p.b)circ(p.x+b[0]-b[2]*0.2,p.y+b[1]-b[2]*0.25,b[2]*0.45);
+    const r=srand(p.s+7);ctx.fillStyle=S.d;for(let i=0;i<10;i++){const b=p.b[i%p.b.length],a=r()*TAU,d=r()*b[2]*0.75;ctx.fillRect(Math.round(p.x+b[0]+Math.cos(a)*d),Math.round(p.y+b[1]+Math.sin(a)*d),3,2)}}}
 function makeBushes(){G.bushes=[];let tries=0;
   while(G.bushes.length<150&&tries<20000){tries++;const p=randInCircle(R-90);
     if(SPAWNS.some(s=>d2(p.x,p.y,s.x,s.y)<140*140))continue;if(d2(p.x,p.y,0,0)<(CENTER_R-40)**2)continue;
     if(treesNear(p.x,p.y).some(t=>d2(t.x,t.y,p.x,p.y)<60*60))continue;if(G.bushes.some(b=>d2(b.x,b.y,p.x,p.y)<95*95))continue;
-    G.bushes.push({x:Math.round(p.x),y:Math.round(p.y),v:Math.random()<0.25?1:Math.random()<0.3?2:0,bush:true})}
+    G.bushes.push({x:Math.round(p.x),y:Math.round(p.y),v:Math.random()<0.35?1:0,bush:true})}
   buildBushGrid()}
 function bushAt(x,y){const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=G.bgrid.get(gk(cx+i,cy+j));if(l)for(const b of l)if(d2(b.x,b.y,x,y)<BUSH_R*BUSH_R)return b}return null}
 function hiddenFrom(o,v){if(!o||!o.inB||(o.revealT||0)>0)return false;if(v){if(v.eagleT>0)return false;if(dist(o,v)<REVEAL_D)return false}return true}
 function drawBush(b){ctx.globalAlpha=b.seeT===G.t?0.5:1;
-  if(artReady)ctx.drawImage(IMG.nature,BUSH_IMG[b.v]*64,0,64,64,b.x-50,b.y-66,100,100);
+  if(artReady){const BL=BIO().bush;ctx.drawImage(IMG[BIO().nat]||IMG.nature,BL[b.v%BL.length]*64,0,64,64,b.x-50,b.y-66,100,100)}
   else{ctx.fillStyle='#2f6b2a';circ(b.x,b.y-6,BUSH_R);ctx.fillStyle='#3f8a35';circ(b.x-10,b.y-14,BUSH_R*0.6)}
   ctx.globalAlpha=1}
 function addDmgDir(an){if(!G)return;const L=(G.dmgDirs||(G.dmgDirs=[]));const o=L.find(d=>Math.abs(Math.atan2(Math.sin(d.an-an),Math.cos(d.an-an)))<0.35);if(o){o.t=1.3;o.an=an}else{L.push({an,t:1.3});if(L.length>5)L.shift()}}
@@ -392,8 +426,9 @@ const KMSG={
   head:['{k} deu uma cabeçada (literal) em {v}','{v} levou a cabeça de {k}… na cara','{k} usou a cabeça e derrubou {v}'],
   umbrella:['{k} deu uma guarda-chuvada em {v}','Choveu guarda-chuva de {k} em cima de {v}','{v} não levou guarda-chuva… {k} levou'],
   melee:['{k} resolveu {v} no machado','{k} picou {v} igual lenha','{k} deu uma facada de leve em {v}'],
-  urso:['O Urso deu um abraço forte demais em {v}','{v} virou lanchinho do Urso','{v} cutucou o Urso e se arrependeu'],
-  javali:['{v} foi atropelado por um javali','Um javali levou {v} de chifrada'],
+  urso:['{a} fez {v} de lanchinho','{v} cutucou o chefe ({a}) e se arrependeu','{a} não teve dó de {v}'],
+  javali:['{a} pegou {v} de jeito','{v} levou a pior contra {a}'],
+  coelho:['{v} perdeu pra um {a}. Sério.'],ave:['{v} foi derrubado por {a}'],
   zone:['A zona engoliu {v}','{v} esqueceu de voltar pro centro','{v} foi passear fora da zona e não voltou'],
   other:['{v} perdeu pra um bicho','{v} foi derrotado pela natureza']};
 KMSG.arrowG=KMSG.arrow;
@@ -401,7 +436,7 @@ function pick(l){return l[Math.floor(Math.random()*l.length)]}
 function allRemote(e){for(const a of G.archers)if(a.ctrl==='remote'&&a.outFx)a.outFx.push(e)}
 function killFeed(v,src){
   const k=v.lastK||'zone',list=KMSG[k]||(src&&src.T?KMSG.other:KMSG.arrow);
-  const msg=pick(list).replace('{k}',src?(src.T?src.T.nome:src.name):'?').replace('{v}',v.name);
+  const msg=pick(list).replace('{k}',src?(src.T?src.T.nome:src.name):'?').replace('{a}',src&&src.T?src.T.nome:'um bicho').replace('{v}',v.name);
   const ks=src&&!src.T?src.slot:-1;addFeed(msg,ks,v.slot);if(NET.mode==='host')allRemote(['k',0,0,msg,ks,v.slot]);
   G.kc=(G.kc||0)+1;
   if(G.kc===1&&ks>=0)banner('PRIMEIRO SANGUE! '+src.name);
@@ -491,7 +526,7 @@ function doAction(a){
   a.face=angTo(a,tg.o);
   if(tg.kind==='tree'){
     const t=tg.o;t.hp-=chopOf(a);t.shake=0.25;sfxAt('chop',t.x,t.y);addXP(a,'forca',1);particles(t.x,t.y,'#c08a4a',5,90);
-    if(t.hp<=0){sfxAt('fall',t.x,t.y);vibTo(a,30);t.down=true;t.regrow=75;G.treesDirty=true;give(a,'madeira',3);a.woodGot=(a.woodGot||0)+3;floatTo(a,t.x,t.y-30,'+3 🪵','#ffe2a8')}
+    if(t.hp<=0){sfxAt('fall',t.x,t.y);vibTo(a,30);t.down=true;t.regrow=75;G.treesDirty=true;const wq=t.big?6:3;give(a,'madeira',wq);a.woodGot=(a.woodGot||0)+wq;floatTo(a,t.x,t.y-30,'+'+wq+' 🪵','#ffe2a8')}
   }else damage(tg.o,meleeOf(a),a,false);
 }
 function doDash(a){if(!a.alive||a.dashCd>0)return;let dx=a.mvx,dy=a.mvy;if(!dx&&!dy){dx=Math.cos(a.face);dy=Math.sin(a.face)}const l=Math.hypot(dx,dy)||1;a.dashVx=dx/l*720;a.dashVy=dy/l*720;a.dashT=0.18;a.dashCd=5;if(a===G.player)sfx('dash');else sfx('dash',a.x,a.y);if(NET.mode!=='client')particles(a.x,a.y,'rgba(255,255,255,.8)',8,80)}
@@ -528,7 +563,7 @@ function killAnimal(m,src){
   m.alive=false;sfxAt('adie',m.x,m.y);if(src&&!src.T)src.akills=(src.akills||0)+1;particles(m.x,m.y,m.T.color,10,140);
   for(const k in m.T.drops)G.drops.push({id:G.nextId++,x:m.x+rand(-14,14),y:m.y+rand(-14,14),item:k,qty:m.T.drops[k],t:0.3});
   if(src&&!src.T)toastTo(src,m.T.nome+' abatido!');
-  if(m.type==='urso'&&src&&!src.T)banner(src.name+' abateu o URSO! 🐻');
+  if(m.type==='urso'&&src&&!src.T)banner(src.name+' derrotou o chefe: '+m.T.nome.toUpperCase()+'!');
 }
 function humans(){return G.archers.filter(a=>a.ctrl!=='bot'||a.wasHuman)}
 function killArcher(a,src){
@@ -565,14 +600,14 @@ function buildIntro(){const all=rankAll(),pos={};all.forEach((e,i)=>{pos[e[0]]=[
 let introTimer=null;
 function showIntro(list,secs,mySlotName,cb){
   started=false;$('start').classList.add('hidden');$('end').classList.add('hidden');hideDead();closeCraft();
-  $('introSub').textContent=NET.mode==='solo'?'Classificação no modo sozinho':'Classificação nesta sala';
+  $('introSub').textContent=(G?BIO().ic+' Mapa: '+BIO().nome+' · ':'')+(NET.mode==='solo'?'Classificação no modo sozinho':'Classificação nesta sala');
   $('introList').innerHTML=list.map(r=>`<li${r[0]===mySlotName&&!r[2]?' class="me"':''}><span class="dot" style="background:${COLORS[r[1]][0]}"></span><div><b>${esc(r[0])}${r[2]?' 🤖':''}</b>${r[7]?`<small>${esc(r[7])}</small>`:''}</div><em>${r[3]?`${r[3]}º · ${r[4]} pts · ${r[5]} vit.`:'Estreante'}</em></li>`).join('');
   $('intro').classList.remove('hidden');
   let n=secs;const tick=()=>{$('introCount').textContent='Começa em '+n+'…';if(n--<=0){clearInterval(introTimer);introTimer=null;$('intro').classList.add('hidden');cb()}};
   if(introTimer)clearInterval(introTimer);tick();introTimer=setInterval(tick,1000);
 }
 function cancelIntro(){if(introTimer){clearInterval(introTimer);introTimer=null}$('intro').classList.add('hidden')}
-function startSolo(){NET.mode='solo';newGame([{name:NET.name||'Você',ctrl:'local',skin:NET.skin}]);showIntro(buildIntro(),4,NET.name,beginPlay)}
+function startSolo(){NET.mode='solo';newGame([{name:NET.name||'Você',ctrl:'local',skin:NET.skin}],NET.soloMap>=0?NET.soloMap:undefined);showIntro(buildIntro(),4,NET.name,beginPlay)}
 function showEnd(){
   if(!G||!G.winner)return;
   const p=G.player,win=G.winner===p;
@@ -593,7 +628,7 @@ function moveArcher(a,dt,mx,my){
   const ox=a.x,oy=a.y;let walked=0;
   if(mx||my){a.mvx=mx;a.mvy=my}
   if(a.dashT>0){a.dashT-=dt;a.x+=a.dashVx*dt;a.y+=a.dashVy*dt}
-  else{const sp=speedOf(a);a.x+=mx*sp*dt;a.y+=my*sp*dt;walked=Math.hypot(mx,my)*sp*dt}
+  else{const sp=speedOf(a)*(slowAt(a.x,a.y)?0.55:1);a.x+=mx*sp*dt;a.y+=my*sp*dt;walked=Math.hypot(mx,my)*sp*dt}
   collideTrees(a,a.r);keepInside(a,a.r);
   a.vx=(a.x-ox)/dt;a.vy=(a.y-oy)/dt;return walked;
 }
@@ -885,7 +920,9 @@ function sendSnaps(){
   }
 }
 function lobbyList(){return[{name:NET.name+' (anfitrião)'}].concat([...NET.conns.values()].map(c=>({name:c.name})))}
-function hostLobbyUpdate(){const pl=lobbyList();NET.rank=NET.rank||rankTop();netBroadcast({k:'lobby',pl:pl.map(p=>p.name),run:NET.inMatch,rn:NET.roomName,no:NET.roomNo,rank:NET.rank});renderPlist(pl.map(p=>p.name));$('lrank').innerHTML='<h3>Ranking da sala</h3>'+rankHTML(NET.rank)}
+function voteCounts(){const v=new Array(BIOMES.length+1).fill(0);v[(NET.myVote??-1)+1]++;for(const c of NET.conns.values())if(c.conn.open)v[(c.vote??-1)+1]++;return v}
+function pickVote(){const v=voteCounts(),mx=Math.max(...v);const tied=[];v.forEach((n,i)=>{if(n===mx)tied.push(i-1)});const m=tied[Math.floor(Math.random()*tied.length)];return m<0?Math.floor(Math.random()*BIOMES.length):m}
+function hostLobbyUpdate(){const pl=lobbyList();NET.rank=NET.rank||rankTop();const votes=voteCounts();renderVotes(votes);netBroadcast({k:'lobby',pl:pl.map(p=>p.name),run:NET.inMatch,rn:NET.roomName,no:NET.roomNo,rank:NET.rank,votes});renderPlist(pl.map(p=>p.name));$('lrank').innerHTML='<h3>Ranking da sala</h3>'+rankHTML(NET.rank)}
 function updReady(){const el=$('readyTxt');if(!el||NET.mode!=='host')return;const r=[...NET.conns.values()].filter(c=>c.ready).map(c=>c.name);el.textContent=r.length?'Prontos: '+r.join(', '):'Quando quiser, toque em Jogar novamente: todos da sala entram.'}
 function hostRecv(conn,m){
   const c=NET.conns.get(conn.peer);if(!c)return;
@@ -897,6 +934,7 @@ function hostRecv(conn,m){
     case 'f':if(a&&a.alive){a.face=+m.f||0;shoot(a)}break;
     case 'c':if(a)craft(a,m.id);break;
     case 'ready':c.ready=true;updReady();break;
+    case 'vote':{const v=m.m|0;c.vote=v>=-1&&v<BIOMES.length?v:-1;hostLobbyUpdate();break}
   }
 }
 function hostDrop(pid){
@@ -925,10 +963,10 @@ function hostRoom(i){
 }
 function hostStart(){
   const hs=[{name:NET.name,ctrl:'local',skin:NET.skin}];for(const [pid,c] of NET.conns){c.ready=false;if(c.conn.open)hs.push({name:c.name,skin:c.skin,ctrl:'remote',pid})}
-  newGame(hs);NET.inMatch=true;NET.sendT=0;const intro=buildIntro();
-  const trees=G.trees.map(t=>[Math.round(t.x),Math.round(t.y),Math.round(t.crown),t.v]);
-  const A=G.archers.map(a=>[a.name,a.ctrl==='bot'?0:1,a.skin]);const BU=G.bushes.map(b=>[b.x,b.y,b.v]);
-  for(const a of G.archers)if(a.ctrl==='remote'){const c=NET.conns.get(a.pid);try{c.conn.send({k:'init',slot:a.slot,trees,bushes:BU,A,intro})}catch(e){}}
+  newGame(hs,pickVote());NET.inMatch=true;NET.sendT=0;const intro=buildIntro();
+  const trees=G.trees.map(t=>[Math.round(t.x),Math.round(t.y),Math.round(t.crown),t.v,t.big]);
+  const A=G.archers.map(a=>[a.name,a.ctrl==='bot'?0:1,a.skin]);const BU=G.bushes.map(b=>[b.x,b.y,b.v]);const SL=G.slows.map(p=>[p.x,p.y,p.r,p.s]);
+  for(const a of G.archers)if(a.ctrl==='remote'){const c=NET.conns.get(a.pid);try{c.conn.send({k:'init',slot:a.slot,bio:G.biome,trees,bushes:BU,slows:SL,A,intro})}catch(e){}}
   hostLobbyUpdate();showIntro(intro,5,NET.name,beginPlay);
 }
 
@@ -951,7 +989,7 @@ function joinRoom(no){
 function lostHost(){if(NET.mode!=='client')return;const was=started;leaveOnline();G=null;showMenu();lobbyMsg(was?'O anfitrião fechou a sala.':'A conexão com a sala caiu.')}
 function clientRecv(m){
   switch(m.k){
-    case 'lobby':renderPlist(m.pl);NET.rank=m.rank;$('codeTxt').textContent=m.rn||'';$('lrank').innerHTML='<h3>Ranking da sala</h3>'+rankHTML(m.rank);$('roomInfo').textContent=m.run?'Partida em andamento. Você entra na próxima.':'Conectado! Aguardando o anfitrião começar…';break;
+    case 'lobby':renderPlist(m.pl);if(m.votes)renderVotes(m.votes);NET.rank=m.rank;$('codeTxt').textContent=m.rn||'';$('lrank').innerHTML='<h3>Ranking da sala</h3>'+rankHTML(m.rank);$('roomInfo').textContent=m.run?'Partida em andamento. Você entra na próxima.':'Conectado! Aguardando o anfitrião começar…';break;
     case 'full':leaveOnline();showMenu();lobbyMsg('Essa sala está cheia (8 jogadores).');break;
     case 'wait':$('roomInfo').textContent='Partida em andamento. Você entra na próxima.';break;
     case 'init':hideDead();clientInit(m);break;
@@ -962,7 +1000,7 @@ function clientRecv(m){
 
 function clientInit(m){
   G=blankGame();
-  G.trees=m.trees.map(t=>makeTree(t[0],t[1],t[2],t[3]));buildGrid();makeDecor();G.bushes=(m.bushes||[]).map(b=>({x:b[0],y:b[1],v:b[2],bush:true}));buildBushGrid();
+  G.biome=m.bio||0;setupBiomeAnimals();G.trees=m.trees.map(t=>makeTree(t[0],t[1],t[2],t[3],t[4]||0));buildGrid();makeDecor();G.bushes=(m.bushes||[]).map(b=>({x:b[0],y:b[1],v:b[2],bush:true}));buildBushGrid();G.slows=(m.slows||[]).map(p=>slowBlobs({x:p[0],y:p[1],r:p[2],s:p[3]}));buildSlowGrid();
   G.archers=m.A.map((d,i)=>makeArcher(i,d[0],d[1]?'remote':'bot',d[2]||0));
   G.player=G.archers[m.slot];G.player.isPlayer=true;G.player.ctrl='local';NET.slot=m.slot;
   G.cam.x=G.player.x;G.cam.y=G.player.y;G.amap=new Map();
@@ -977,7 +1015,7 @@ function applySnap(m){
     a.hp=d[3]/10;a.alive=alive;if((d[4]&2)&&!a._sw&&a!==G.player)a.swingT=SWING;a._sw=!!(d[4]&2);if(d[4]&4)a.hitFlash=0.12;if((d[4]&8)&&!a._at&&a!==G.player)a.atkT=0.35;a._at=!!(d[4]&8);a.arco=d[5];a.revealT=(d[4]&16)?0.25:(a===G.player?a.revealT:0);
   });
   const old=G.amap;G.amap=new Map();
-  G.animals=m.M.map(d=>{let o=old.get(d[0]);const type=TYPES[d[1]],T=ANIMALS[type];
+  G.animals=m.M.map(d=>{let o=old.get(d[0]);const type=TYPES[d[1]],T=(G.AN||ANIMALS)[type];
     if(!o)o={id:d[0],type,T,x:d[2],y:d[3],tx:d[2],ty:d[3],vx:0,vy:0,maxHp:T.hp,alive:true,hitFlash:0};
     else{o.vx=(d[2]-o.tx)*12;o.vy=(d[3]-o.ty)*12}
     o.tx=d[2];o.ty=d[3];o.face=d[4]/100;o.hp=d[5]/10;if(d[6])o.hitFlash=0.12;G.amap.set(o.id,o);return o});
@@ -1065,6 +1103,13 @@ $('bRefresh').addEventListener('click',()=>{stopScan();scanRooms()});
 try{const n=localStorage.getItem('arena_nick');if(n)$('nick').value=n}catch(e){}
 {const m=location.hash.match(/^#sala(\d+)$/i);if(m&&+m[1]>=1&&+m[1]<=MAX_ROOMS){NET.invite=+m[1];$('bInvite').textContent='Entrar na Sala '+m[1]+' (convite)';$('bInvite').classList.remove('hidden')}}
 $('bInvite').addEventListener('click',()=>{getName();stopScan();leaveOnline();joinRoom(NET.invite)});
+NET.soloMap=(()=>{try{const v=localStorage.getItem('arena_map');return v===null?-1:+v}catch(e){return -1}})();NET.myVote=-1;
+function mapBtns(sel,votes){return[-1].concat(BIOMES.map((_,i)=>i)).map(i=>`<button data-m="${i}" tabindex="-1" class="${i===sel?'sel':''}"><span>${i<0?'🎲 Aleatório':BIOMES[i].ic+' '+BIOMES[i].nome}</span>${votes?`<em>${votes[i+1]||''}</em>`:''}</button>`).join('')}
+function renderMaps(){$('mapGrid').innerHTML=mapBtns(NET.soloMap)}
+function renderVotes(v){NET.lastVotes=v;$('voteGrid').innerHTML=mapBtns(NET.myVote??-1,v)}
+renderMaps();renderVotes(null);
+$('mapGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;NET.soloMap=+b.dataset.m;try{localStorage.setItem('arena_map',NET.soloMap)}catch(_){}renderMaps()});
+$('voteGrid').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;NET.myVote=+b.dataset.m;if(NET.mode==='host')hostLobbyUpdate();else{netSend({k:'vote',m:NET.myVote});renderVotes(NET.lastVotes)}});
 $('bSolo').addEventListener('click',()=>{getName();stopScan();leaveOnline();startSolo()});
 $('bHost').addEventListener('click',()=>{getName();NET.roomName=($('rname').value.trim()||'Sala de '+NET.name).slice(0,24);stopScan();leaveOnline();hostRoom(1)});
 $('bStart').addEventListener('click',hostStart);
@@ -1243,7 +1288,7 @@ function drawArcherOld(a){
 }
 function drawAnimal(m){
   if(!artReady)return drawAnimalOld(m);
-  const T=m.T,A=ANI[m.type],img=IMG[A.img],sc=A.sc*(T.r/{coelho:9,ave:8,javali:16,urso:30}[m.type]);
+  const T=m.T,A=aniOf(m.type),img=IMG[A.img];if(!img||!A.cw)return drawAnimalOld(m);const sc=A.sc*(T.r/{coelho:9,ave:8,javali:16,urso:30}[m.type]);
   const mv=Math.hypot(m.vx||0,m.vy||0)>12||T.fly,fr=mv?Math.floor(G.t*(T.fly?12:10)+m.id)%A.n:0;
   const flip=(m.vx||0)<-1||((m.vx||0)>=-1&&(m.vx||0)<=1&&Math.cos(m.face||0)<0);
   const fly=T.fly?16:0,w=A.cw*sc,h=A.ch*sc,top=m.y+6-A.foot*sc-fly;
@@ -1262,7 +1307,7 @@ function drawTree(t,p){
   if(!artReady)return drawTreeOld(t,p);
   const sc=t.crown/27,w=64*sc,h=64*sc,o=t.shake>0?Math.sin(G.t*70)*t.shake*10:0;
   const behind=p&&p.alive&&Math.abs(p.x-t.x)<w*0.42&&p.y<t.y-4&&p.y>t.y-h*0.95;
-  ctx.globalAlpha=behind?0.45:1;ctx.drawImage(IMG.nature,(t.v||0)*64,0,64,64,Math.round(t.x-w/2+o),Math.round(t.y+12-h),w,h);ctx.globalAlpha=1;
+  ctx.globalAlpha=behind?0.45:1;ctx.drawImage(IMG[BIO().nat]||IMG.nature,0,0,64,64,Math.round(t.x-w/2+o),Math.round(t.y+12-h),w,h);ctx.globalAlpha=1;
   if(t.hp<t.maxHp)bar(t.x-16,t.y-h+10,32,4,t.hp/t.maxHp,'#e8c15a');
 }
 function drawTreeOld(t,p){
@@ -1280,13 +1325,14 @@ function render(){
   const sx=shakeT>0?rand(-5,5):0,sy=shakeT>0?rand(-5,5):0;
   ctx.save();ctx.translate(W/2+sx,viewCY()+sy);ctx.scale(z,z);ctx.translate(-cam.x,-cam.y);
   const vw=W/2/z+90,vh=H/z+90,vis=(x,y)=>Math.abs(x-cam.x)<vw&&Math.abs(y-cam.y)<vh;
-  if(artReady){ctx.fillStyle=ART.water;ctx.fillRect(cam.x-vw-64,cam.y-vh-64,vw*2+128,vh*2+128)}
-  ctx.fillStyle='#d4bd82';circ(0,0,R+22);ctx.fillStyle=artReady?ART.grass:'#4f8a3c';circ(0,0,R);ctx.fillStyle=artReady?'rgba(190,230,120,.16)':'#5a9646';circ(0,0,CENTER_R);
+  const BB=BIO(),PT=artReady&&ART.pat&&ART.pat[BB.id];if(PT){ctx.fillStyle=PT.water;ctx.fillRect(cam.x-vw-64,cam.y-vh-64,vw*2+128,vh*2+128)}
+  ctx.fillStyle=BB.ring;circ(0,0,R+22);ctx.fillStyle=PT?PT.grass:'#4f8a3c';circ(0,0,R);ctx.fillStyle=PT?BB.center:'#5a9646';circ(0,0,CENTER_R);
+  drawSlows(vis);
   for(const s of SPAWNS){const l=Math.hypot(s.x,s.y),x=s.x/l*(R-50),y=s.y/l*(R-50);if(vis(x,y))txt(s.l,x,y,'rgba(255,255,255,.35)',40,'center',800)}
-  if(artReady){ctx.imageSmoothingEnabled=false;for(const d of G.decor){if(!vis(d.x,d.y))continue;const z2=28*d.s;ctx.drawImage(IMG.nature,d.f*64,0,64,64,d.x-z2/2,d.y-z2*0.85,z2,z2)}}else
+  if(artReady){ctx.imageSmoothingEnabled=false;for(const d of G.decor){if(!vis(d.x,d.y))continue;const z2=28*d.s;ctx.drawImage(IMG[BIO().nat]||IMG.nature,d.f*64,0,64,64,d.x-z2/2,d.y-z2*0.85,z2,z2)}}else
   for(const d of G.decor){if(!vis(d.x,d.y))continue;if(d.k){ctx.fillStyle='#f3e37a';circ(d.x,d.y,2.5*d.s);ctx.fillStyle='#fff';circ(d.x+5,d.y+3,2*d.s)}else{ctx.strokeStyle='#3e7430';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-3*d.s,d.y-7*d.s);ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+3*d.s,d.y-8*d.s);ctx.stroke()}}
   ctx.imageSmoothingEnabled=false;
-  for(const t of G.trees)if(t.down&&vis(t.x,t.y)){if(artReady)ctx.drawImage(IMG.nature,4*64,0,64,64,t.x-24,t.y-34,48,48);else ctx.drawImage(SPR.stump,t.x-15,t.y-12,30,18)}
+  for(const t of G.trees)if(t.down&&vis(t.x,t.y)){const zs=t.big?66:48;if(artReady)ctx.drawImage(IMG[BIO().nat]||IMG.nature,BIO().stump*64,0,64,64,t.x-zs/2,t.y-zs*0.71,zs,zs);else ctx.drawImage(SPR.stump,t.x-15,t.y-12,30,18)}
   for(const d of G.drops){if(!vis(d.x,d.y))continue;const b=Math.sin(G.t*4+d.x)*2;
     if(artReady){const ii=d.item==='flecha'?0:ICO[d.item];ctx.save();ctx.translate(d.x,d.y+(d.item==='flecha'?0:b));if(d.item==='flecha')ctx.rotate(d.ang||0);const zz=d.item==='flecha'?20:24;ctx.drawImage(IMG.items,ii*32,0,32,32,-zz/2,-zz/2,zz,zz);ctx.restore();if(d.qty>1)txt('x'+d.qty,d.x+12,d.y+b+8,'#fff',13/ZOOM,'center',800);continue}
     if(d.item==='flecha'){ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.ang||0);ctx.strokeStyle='#e9d9b8';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-9,0);ctx.lineTo(9,0);ctx.stroke();ctx.fillStyle='#ccc';circ(9,0,2);ctx.restore()}
@@ -1343,6 +1389,7 @@ function drawHUD(){
   if(p.eagleT>0&&p.alive){for(const a of G.archers){if(a===p||!a.alive)continue;const s=worldToScreen(a);if(s.x>0&&s.x<W&&s.y>0&&s.y<H)continue;const cy0=viewCY(),an=Math.atan2(s.y-cy0,s.x-W/2);const ex=W/2+Math.cos(an)*(Math.min(W,H)/2-40),ey=cy0+Math.sin(an)*(Math.min(W,H)/2-40);ctx.save();ctx.translate(ex,ey);ctx.rotate(an);ctx.fillStyle=a.color;ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-9);ctx.lineTo(-8,9);ctx.fill();ctx.restore()}}
   const fy=drawFeedBanner(tutActive()?TUTB+18:mr*2+62);let ty=Math.max(H*0.16,fy+8);for(const t of G.toasts.slice(-2)){ctx.globalAlpha=Math.min(1,t.t*2);txt(t.msg,W/2,ty,t.color,15,'center',700);ctx.globalAlpha=1;ty+=22}
   if(p.alive&&p.inB){const sv=(p.revealT||0)>0;txt(sv?'👁 Visível (atirou ou levou dano)':'🌿 Escondido na moita',x,100,sv?'#ffb08a':'#bff0a8',14,'left',700)}
+  if(p.alive&&slowAt(p.x,p.y))txt('🟫 '+BIO().slow.nome+': você está mais lento',x,p.inB?120:100,'#ffd9a8',14,'left',700);
   drawAlerts(p);
   if(tutActive())tutPointer(p);
   if(!p.alive&&G.spectate&&G.spectate.alive)txt('Assistindo: '+G.spectate.name,W/2,H*0.16+48,'#fff',15,'center',700);
@@ -1388,8 +1435,8 @@ function buildAnims(){
   ANIMS=[];let n=1;const D=[['baixo',0,0],['direita',1,0],['cima',2,0],['esquerda',1,1]];
   for(const S of SKINS){for(const [nm,r,fl] of D)ANIMS.push({n:n++,t:S.nome+' · andar '+nm,img:'skin_'+S.id,cw:48,ch:48,row:r,f:4,fps:8,flip:fl});
     for(const [nm,r,fl] of D)ANIMS.push({n:n++,t:S.nome+' · atirar '+nm,img:'skin_'+S.id,cw:48,ch:48,row:3+r,f:7,fps:12,flip:fl})}
-  const AN=[['Coelho · correr','coelho'],['Ave · voar','ave'],['Javali · correr','javali'],['Urso · andar','urso']];
-  for(const [t,k] of AN){const A=ANI[k];for(const [d,fl] of [['direita',0],['esquerda',1]])ANIMS.push({n:n++,t:t+' '+d,img:A.img,cw:A.cw,ch:A.ch,row:0,f:A.n,fps:10,flip:fl})}
+  const AN=[];for(const B of BIOMES)for(const k of TYPES)AN.push([B.nome+' · '+B.an[k][0],k,B.id]);
+  for(const [t,k,bid] of AN){const A=ANI_B[bid+k]||ANI[k];if(!A.cw)continue;for(const [d,fl] of [['direita',0],['esquerda',1]])ANIMS.push({n:n++,t:t+' '+d,img:A.img,cw:A.cw,ch:A.ch,row:0,f:A.n,fps:10,flip:fl})}
   for(const S of SKINS){const P=PROJ[S.proj];ANIMS.push({n:n++,t:'Projétil · '+S.pn,proj:P})}
   $('animGrid').innerHTML=ANIMS.map(a=>`<div><canvas width="96" height="96"></canvas><b>#${a.n}</b>${esc(a.t)}</div>`).join('');
   $('animGrid').querySelectorAll('canvas').forEach((c,i)=>{ANIMS[i].cv=c});
@@ -1406,7 +1453,7 @@ $('animClose').addEventListener('click',()=>$('anims').classList.add('hidden'));
 /* fundo do menu: um mundo de demonstração */
 newGame([{name:'Você',ctrl:'local'}]);
 scanRooms();
-window.__arena={update,newGame,damage,autoTarget,get G(){return G},start(){started=true},NET};
+window.__arena={update,newGame,damage,autoTarget,BIOMES,slowAt,get G(){return G},start(){started=true},NET};
 requestAnimationFrame(frame);
 }
 </script>
