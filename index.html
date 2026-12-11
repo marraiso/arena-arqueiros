@@ -875,10 +875,12 @@ btn('bEagle',()=>doEagle(G.player));
 
 const viewCY=()=>TOUCH?Math.max(H*0.3,(Z.top-90)*0.55):H/2;
 function nearTree(p){for(const t of treesNear(p.x,p.y)){if(!t.down&&dist(p,t)-t.r<p.r+22)return t}return null}
-function autoTarget(p){const range=arrowLife(p)*arrowSpeed(p,false)*0.85;let best=null,bd=range;
-  for(const o of G.archers){if(o===p||!o.alive)continue;const d=dist(p,o);if(d<bd){bd=d;best=o}}
+const AIM_MAX=300;
+function onScreen(o){if(!G||!G.cam)return true;const sc=worldToScreen(o);return sc.x>8&&sc.x<W-8&&sc.y>8&&sc.y<(TOUCH?Z.top:H)-8}
+function autoTarget(p){const range=Math.min(AIM_MAX,arrowLife(p)*arrowSpeed(p,false)*0.85);let best=null,bd=range;
+  for(const o of G.archers){if(o===p||!o.alive||!onScreen(o))continue;const d=dist(p,o);if(d<bd){bd=d;best=o}}
   if(best)return best;
-  for(const m of G.animals){if(m.alive===false)continue;const d=dist(p,m);if(d<bd){bd=d;best=m}}
+  for(const m of G.animals){if(m.alive===false||!onScreen(m))continue;const d=dist(p,m);if(d<bd){bd=d;best=m}}
   return best}
 function worldToScreen(o){return{x:(o.x-G.cam.x)*ZOOM+W/2,y:(o.y-G.cam.y)*ZOOM+viewCY()}}
 function playerControl(dt){
@@ -1016,7 +1018,7 @@ function render(){
   for(const t of G.trees)if(!t.down&&vis(t.x,t.y))ents.push([t.y+8,2,t]);
   ents.sort((x,y)=>x[0]-y[0]);
   for(const e of ents){if(e[1]===0)drawAnimal(e[2]);else if(e[1]===1)drawArcher(e[2]);else drawTree(e[2],p)}
-  if(p.alive&&p.arco&&(sticks.aim||(!usingTouch&&mouse.active))){const len=arrowLife(p)*arrowSpeed(p,false);ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.setLineDash([8,10]);ctx.beginPath();ctx.moveTo(p.x,p.y-14);ctx.lineTo(p.x+Math.cos(p.face)*len,p.y-14+Math.sin(p.face)*len);ctx.stroke();ctx.setLineDash([])}
+  if(p.alive&&p.arco&&(sticks.aim||(!usingTouch&&mouse.active))){const len=Math.min(AIM_MAX,arrowLife(p)*arrowSpeed(p,false));ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.setLineDash([8,10]);ctx.beginPath();ctx.moveTo(p.x,p.y-14);ctx.lineTo(p.x+Math.cos(p.face)*len,p.y-14+Math.sin(p.face)*len);ctx.stroke();ctx.setLineDash([])}
   for(const ar of G.arrows){if(!vis(ar.x,ar.y))continue;const a=Math.atan2(ar.vy,ar.vx);ctx.save();ctx.translate(ar.x,ar.y-14);ctx.rotate(a);ctx.strokeStyle=ar.crit?'#ff7a6a':'#f1e2c0';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-20,0);ctx.lineTo(4,0);ctx.stroke();ctx.fillStyle='#d8dde2';ctx.beginPath();ctx.moveTo(8,0);ctx.lineTo(2,-3.5);ctx.lineTo(2,3.5);ctx.fill();ctx.fillStyle=ar.pena?'#9fd0ff':'#c33';ctx.fillRect(-21,-3,5,6);ctx.restore()}
   for(const f of G.fx){if(f.type==='p'){ctx.globalAlpha=Math.min(1,f.t*2);ctx.fillStyle=f.color;circ(f.x,f.y,3)}else{ctx.globalAlpha=Math.min(1,f.t*1.6);txt(f.txt,f.x,f.y,f.color,15,'center',800)}ctx.globalAlpha=1}
   ctx.restore();
@@ -1068,7 +1070,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
 /* fundo do menu: um mundo de demonstração */
 newGame([{name:'Você',ctrl:'local'}]);
 scanRooms();
-window.__arena={update,newGame,damage,get G(){return G},start(){started=true},NET};
+window.__arena={update,newGame,damage,autoTarget,get G(){return G},start(){started=true},NET};
 requestAnimationFrame(frame);
 }
 </script>
